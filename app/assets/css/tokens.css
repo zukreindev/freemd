@@ -110,6 +110,9 @@
     --column-width: 680px;
     --margin-start: 64px;
     --margin-end: 64px;
+    --level-indent: 28px;
+    --mark-gap: 18px;
+    --block-gap: calc(var(--text-size) * 0.8);
     --titlebar-height: 44px;
     --sidebar-width: 248px;
 }
@@ -126,6 +129,7 @@
     :root {
         --margin-start: 44px;
         --margin-end: 20px;
+        --mark-gap: 12px;
     }
 }
 

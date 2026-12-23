@@ -7,11 +7,14 @@ import type { Input, SyntaxNode } from '@lezer/common';
 import { GFM } from '@lezer/markdown';
 
 const LINE_SEPARATOR = '\n';
+// a tree cut short hides marks from the editor, which could then delete half of one
+const PARSE_BUDGET_MS = 1000;
 const FRONTMATTER_OPENING = '---\n';
 const FRONTMATTER_CLOSING = /\n---(?:\n|$)/;
 
 const HEADING = /^(?:ATX|Setext)Heading\d$/;
-const CONTAINERS = ['Document', 'Blockquote', 'BulletList', 'OrderedList'];
+const NOT_TEXT = ['Document', 'Blockquote', 'BulletList', 'OrderedList', 'QuoteMark'];
+const LEVELS = ['Blockquote', 'ListItem'];
 const KINDS: Record<string, BlockKind> = {
     HorizontalRule: 'rule',
     FencedCode: 'code',
@@ -74,8 +77,7 @@ const { language } = markdown({
 const kindOf = (node: SyntaxNode) =>
     HEADING.test(node.name) ? 'heading' : (KINDS[node.name] ?? 'paragraph');
 
-const isText = (node: SyntaxNode) =>
-    !CONTAINERS.includes(node.name) && kindOf(node) === 'paragraph';
+const isText = (node: SyntaxNode) => !NOT_TEXT.includes(node.name) && kindOf(node) === 'paragraph';
 
 const skipSpace = ({ from, text }: Line, position: number) =>
     position + text.slice(position - from).search(/\S|$/);
@@ -106,9 +108,43 @@ export const markdownLanguage = new LanguageSupport(
     EditorState.lineSeparator.of(LINE_SEPARATOR),
 );
 
-export const readBlocks = (state: EditorState) => {
+export const parsedTree = (state: EditorState, to: number) =>
+    ensureSyntaxTree(state, to, PARSE_BUDGET_MS) ?? syntaxTree(state);
+
+// quotes and list items around the node, outermost first
+export const levelsAround = (node: SyntaxNode) => {
+    const levels: SyntaxNode[] = [];
+
+    for (let parent = node.parent; parent; parent = parent.parent) {
+        if (LEVELS.includes(parent.name)) levels.unshift(parent);
+    }
+
+    return levels;
+};
+
+export const readBlocks = (state: EditorState, range: Span = { from: 0, to: state.doc.length }) => {
     const { doc } = state;
+    const rangeStart = doc.lineAt(range.from).from;
+    const rangeEnd = doc.lineAt(range.to).to;
     const blocks: Block[] = [];
+
+    const childrenInRange = (parent: SyntaxNode) => {
+        const children: SyntaxNode[] = [];
+        let node = parent.childAfter(rangeStart - 1);
+
+        // bare quote lines may belong to a block that starts above or reaches below the range
+        while (node?.name === 'QuoteMark' && node.prevSibling) node = node.prevSibling;
+
+        for (
+            ;
+            node && (node.from <= rangeEnd || node.name === 'QuoteMark');
+            node = node.nextSibling
+        ) {
+            children.push(node);
+        }
+
+        return children;
+    };
 
     const addBlock = ({ node, depth, mark, ...source }: BlockSource) => {
         const isNestedVerbatim = depth > 0 && VERBATIM_KINDS.includes(source.kind);
@@ -132,11 +168,12 @@ export const readBlocks = (state: EditorState) => {
         });
     };
 
-    const addBareQuoteLine = (mark: SyntaxNode, depth: number) => {
+    const addBareQuoteLine = (mark: SyntaxNode) => {
         const { from, to } = doc.lineAt(mark.from);
 
         if (mark.nextSibling && mark.nextSibling.from <= to) return;
 
+        const depth = levelsAround(mark).findLastIndex(({ name }) => name === 'Blockquote');
         const previous = blocks.at(-1);
 
         if (previous?.kind === 'quote' && previous.depth === depth && previous.to + 1 === from) {
@@ -148,37 +185,38 @@ export const readBlocks = (state: EditorState) => {
     };
 
     const readQuote = (quote: SyntaxNode, depth: number) => {
-        for (let node = quote.firstChild; node; node = node.nextSibling) {
-            if (node.name === 'QuoteMark') addBareQuoteLine(node, depth);
-            else if (isText(node)) addBlock({ node, kind: 'quote', depth });
+        for (const node of childrenInRange(quote)) {
+            if (isText(node)) addBlock({ node, kind: 'quote', depth });
             else readNode(node, depth + 1);
         }
     };
 
     const readItem = (item: SyntaxNode, kind: BlockKind, depth: number) => {
         const mark = item.firstChild!;
-        let node = mark.nextSibling;
+        const first = mark.nextSibling;
+        let own = mark;
 
-        if (!node || node.from > doc.lineAt(mark.to).to) {
+        if (!first || first.from > doc.lineAt(mark.to).to) {
             addBlock({ node: mark, kind, depth, mark });
-        } else if (isText(node)) {
-            if (node.name === 'Task') {
-                addBlock({ node, kind: 'task', depth, mark: node.firstChild! });
-            } else {
-                addBlock({ node, kind, depth });
-            }
+        } else if (isText(first)) {
+            own = first;
 
-            node = node.nextSibling;
+            if (first.name === 'Task') {
+                addBlock({ node: first, kind: 'task', depth, mark: first.firstChild! });
+            } else {
+                addBlock({ node: first, kind, depth });
+            }
         }
 
-        for (; node; node = node.nextSibling) {
-            if (node.name !== 'QuoteMark') readNode(node, depth + 1);
+        for (const node of childrenInRange(item)) {
+            if (node.from > own.from) readNode(node, depth + 1);
         }
     };
 
     const readList = (list: SyntaxNode, kind: BlockKind, depth: number) => {
-        for (let node = list.firstChild; node; node = node.nextSibling) {
+        for (const node of childrenInRange(list)) {
             if (node.name === 'ListItem') readItem(node, kind, depth);
+            else readNode(node, depth);
         }
     };
 
@@ -186,6 +224,7 @@ export const readBlocks = (state: EditorState) => {
         const mark = node.name.startsWith('ATXHeading') ? node.firstChild! : undefined;
 
         if (node.name === 'Document') readDocument(node);
+        else if (node.name === 'QuoteMark') addBareQuoteLine(node);
         else if (node.name === 'Blockquote') readQuote(node, depth);
         else if (node.name === 'BulletList') readList(node, 'bullet', depth);
         else if (node.name === 'OrderedList') readList(node, 'ordered', depth);
@@ -193,12 +232,12 @@ export const readBlocks = (state: EditorState) => {
     };
 
     const readDocument = (document: SyntaxNode) => {
-        for (let node = document.firstChild; node; node = node.nextSibling) readNode(node, 0);
+        for (const node of childrenInRange(document)) readNode(node, 0);
     };
 
-    readDocument((ensureSyntaxTree(state, doc.length) ?? syntaxTree(state)).topNode);
+    readDocument(parsedTree(state, rangeEnd).topNode);
 
-    return blocks;
+    return blocks.filter((block) => block.from <= range.to && block.to >= range.from);
 };
 
 export const activeBlocks = (state: EditorState, blocks: Block[]) =>

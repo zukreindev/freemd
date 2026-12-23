@@ -1,0 +1,236 @@
+/* :root outranks the editor's own theme, which loads after this file */
+:root .cm-editor {
+    height: 100%;
+
+    &.cm-focused {
+        outline: none;
+    }
+
+    .cm-scroller {
+        overflow: hidden auto;
+        font: inherit;
+        scrollbar-width: thin;
+        scrollbar-color: var(--line) transparent;
+        mask-image: linear-gradient(to top, transparent, #000 28px);
+    }
+
+    .cm-content {
+        box-sizing: border-box;
+        min-width: 0;
+        max-width: calc(var(--margin-start) + var(--column-width) + var(--margin-end));
+        margin-inline: auto;
+        padding: 44px var(--margin-end) 80px var(--margin-start);
+        caret-color: var(--accent);
+    }
+
+    .cm-content ::selection {
+        background: color-mix(in oklab, var(--accent) 24%, transparent);
+    }
+
+    .cm-line {
+        --above: 0px;
+        --below: 0px;
+        --space-above: 0px;
+
+        position: relative;
+        padding: var(--space-above) 0 0 calc(var(--fm-depth, 0) * var(--level-indent));
+    }
+
+    /* the default height makes headings taller than their line height */
+    .cm-widgetBuffer {
+        height: 1lh;
+        vertical-align: top;
+    }
+
+    /* next to this image the cursor would be as tall as the line, not as the text */
+    .fm-marks + .cm-widgetBuffer {
+        display: none;
+    }
+
+    /* a blank line next to the block already gives this much of its margin */
+    .fm-first {
+        --space-above: max(0px, calc(var(--above) - var(--block-gap)));
+    }
+
+    .fm-last {
+        padding-bottom: max(0px, calc(var(--below) - var(--block-gap)));
+    }
+
+    .fm-joined-above {
+        --space-above: var(--above);
+    }
+
+    .fm-joined-below {
+        padding-bottom: var(--below);
+    }
+
+    .fm-gap {
+        line-height: var(--block-gap);
+    }
+
+    .fm-line-heading {
+        font-weight: 700;
+    }
+
+    .fm-h1 {
+        --below: 0.35em;
+
+        font-size: 2.5em;
+        font-weight: 750;
+        line-height: 1.12;
+        letter-spacing: -0.025em;
+    }
+
+    .fm-h2 {
+        --above: 1.35em;
+        --below: 0.3em;
+
+        font-size: 1.5em;
+        line-height: 1.3;
+        letter-spacing: -0.012em;
+    }
+
+    .fm-h3,
+    .fm-h4,
+    .fm-h5,
+    .fm-h6 {
+        --above: 1.2em;
+        --below: 0.2em;
+    }
+
+    .fm-h3 {
+        font-size: 1.15em;
+    }
+
+    .fm-underline {
+        font-size: inherit;
+        line-height: var(--block-gap);
+    }
+
+    .fm-line-bullet,
+    .fm-line-ordered,
+    .fm-line-task {
+        --below: 0.3em;
+    }
+
+    .fm-done {
+        color: var(--mute);
+        text-decoration: line-through 1px;
+    }
+
+    .fm-line-quote {
+        --above: 1.1em;
+        --below: 1.1em;
+
+        font-size: 1.15em;
+        font-weight: 500;
+        line-height: 1.55;
+    }
+
+    .fm-line-quote:is(.fm-joined-above, .fm-joined-below) {
+        --above: 0px;
+        --below: 0px;
+    }
+
+    .fm-line-code,
+    .fm-line-table,
+    .fm-line-frontmatter,
+    .fm-line-raw {
+        font: 400 0.86em / 1.75 var(--font-code);
+        font-variant-ligatures: none;
+    }
+
+    .fm-line-frontmatter,
+    .fm-line-raw {
+        color: var(--mute);
+    }
+
+    .fm-mark {
+        position: absolute;
+        top: var(--space-above);
+        right: calc(100% - var(--fm-level) * var(--level-indent));
+        padding-right: var(--mark-gap);
+        color: var(--mute);
+        font-weight: 500;
+        letter-spacing: normal;
+        white-space: nowrap;
+        user-select: none;
+    }
+
+    .fm-mark::before {
+        content: attr(data-rest);
+        transition:
+            opacity 0.18s,
+            color 0.18s;
+    }
+
+    .fm-active .fm-mark {
+        color: var(--accent);
+    }
+
+    .fm-active .fm-mark::before {
+        content: attr(data-source);
+    }
+
+    .fm-mark-heading::before {
+        font-size: max(0.5em, 1rem);
+        letter-spacing: 0.04em;
+        opacity: 0;
+    }
+
+    .fm-active .fm-mark-heading::before {
+        opacity: 1;
+    }
+
+    .fm-mark-quote::before {
+        font-size: 1.5em;
+        line-height: 0;
+        vertical-align: -0.28em;
+    }
+
+    .fm-active .fm-mark-quote::before {
+        font-size: 1em;
+        vertical-align: 0;
+    }
+
+    .fm-mark-task {
+        display: grid;
+        align-items: center;
+        height: 1.7em;
+    }
+
+    .fm-mark-task svg {
+        width: 18px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.5;
+    }
+
+    .fm-mark-task path {
+        stroke: none;
+    }
+
+    .fm-done .fm-mark-task rect {
+        fill: var(--accent);
+        stroke: var(--accent);
+    }
+
+    .fm-done .fm-mark-task path {
+        stroke: var(--bg);
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+    }
+
+    @media (max-width: 720px) {
+        .fm-h1 {
+            font-size: 2em;
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .fm-mark::before {
+            transition: none;
+        }
+    }
+}

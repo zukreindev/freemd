@@ -139,6 +139,53 @@ test('yalnız > satırı üstündeki alıntıya aittir', () => {
     expect(kinds('>     ')).toEqual([['raw', 1]]);
 });
 
+test('listedeki yalnız > satırı alıntı düzeyinde boş bir alıntıdır', () => {
+    expect(readBlocks(stateOf('> - x\n>'))).toMatchObject([
+        { kind: 'bullet', depth: 1, from: 0, to: 5 },
+        { kind: 'quote', depth: 0, from: 6, to: 7, marks: [{ from: 6, to: 7 }] },
+    ]);
+    expect(kinds('> - x\n>\n> - y')).toEqual([
+        ['bullet', 1],
+        ['quote', 0],
+        ['bullet', 1],
+    ]);
+    expect(kinds('> - x\n>   - y\n>\n>\n> - z')).toEqual([
+        ['bullet', 1],
+        ['bullet', 2],
+        ['quote', 0],
+        ['bullet', 1],
+    ]);
+    expect(readBlocks(stateOf('- > - x\n  >\n  > - y'))[1]).toMatchObject({
+        kind: 'quote',
+        depth: 1,
+        marks: [{ from: 8, to: 11 }],
+    });
+    expect(kinds('> > - x\n> >\n> > - y')).toEqual([
+        ['bullet', 2],
+        ['quote', 1],
+        ['bullet', 2],
+    ]);
+});
+
+test('aralık verilince yalnızca ona dokunan bloklar okunur', () => {
+    const text = [
+        '---\ntitle: x\n---\n\n# A\n\nbir\niki\n\n- x\n  devam\n\n  - y\n\n  iki\n- [x] z',
+        '> a\n>\n>\n> - x\n>   - y\n>\n>\n> 1. z\n>\n> > b\n> >\n> > c\n\n```\nkod\n\n```\n\nAd\n---\n\n---',
+    ];
+
+    for (const state of text.map((part) => stateOf(part))) {
+        const blocks = readBlocks(state);
+
+        for (let from = 0; from <= state.doc.length; from++) {
+            for (let to = from; to <= state.doc.length; to++) {
+                expect(readBlocks(state, { from, to })).toEqual(
+                    blocks.filter((block) => block.from <= to && block.to >= from),
+                );
+            }
+        }
+    }
+});
+
 test('madde ve alıntının sonraki blokları bir düzey içeridedir', () => {
     expect(kinds('- x\n\n  iki\n\n  > q')).toEqual([
         ['bullet', 0],
@@ -186,6 +233,13 @@ test('üst bilgi sonradan kapanınca ve açılınca bloklar yenilenir', () => {
 
 test('uzun belgenin sonundaki bloklar da okunur', () => {
     expect(readBlocks(stateOf(`${'metin\n\n'.repeat(1000)}# Son`))).toHaveLength(1001);
+});
+
+test('büyük belgenin sonundaki işaret ilk okumada bulunur', () => {
+    const state = stateOf(`${'metin *vurgu*\n\n'.repeat(20_000)}- son`);
+    const { length } = state.doc;
+
+    expect(readBlocks(state, { from: length, to: length })).toMatchObject([{ kind: 'bullet' }]);
 });
 
 test('metin satır sonları çevrilmeden tutulur', () => {

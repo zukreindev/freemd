@@ -14,10 +14,12 @@
         "lint": "eslint ."
     },
     "dependencies": {
+        "@codemirror/commands": "^6.11.2",
         "@codemirror/lang-markdown": "^6.5.3",
         "@codemirror/lang-yaml": "^6.1.4",
         "@codemirror/language": "^6.13.1",
         "@codemirror/state": "^6.7.6",
+        "@codemirror/view": "^6.44.4",
         "@lezer/common": "^1.5.7",
         "@lezer/markdown": "^1.8.3",
         "nuxt": "^4.7.1",
@@ -25,7 +27,9 @@
     },
     "devDependencies": {
         "@nuxt/eslint": "^1.17.0",
+        "@vitest/browser-playwright": "^5.1.2",
         "eslint": "^10.17.0",
+        "playwright": "^1.66.1",
         "prettier": "^3.10.3",
         "typescript": "^6.0.3",
         "vitest": "^5.1.2",
