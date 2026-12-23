@@ -145,6 +145,173 @@
         color: var(--mute);
     }
 
+    /* margins would confuse the editor's height map, so the space is padding around the wash */
+    .fm-frame {
+        --space: calc(1.2 * 0.86em);
+
+        margin-inline: -20px;
+        padding-block: max(0px, calc(var(--space) - var(--block-gap)));
+    }
+
+    .fm-frame:has(.fm-joined-above) {
+        padding-top: var(--space);
+    }
+
+    .fm-frame:has(.fm-joined-below) {
+        padding-bottom: var(--space);
+    }
+
+    .fm-wash {
+        overflow-x: auto;
+        padding: 16px 20px;
+        border-radius: 10px;
+        background: var(--wash);
+        scrollbar-width: thin;
+        scrollbar-color: var(--line) transparent;
+    }
+
+    /* a fence line is as good as the padding */
+    .fm-wash:has(> .fm-first > .fm-fence) {
+        padding-top: 0;
+    }
+
+    .fm-wash:has(> .fm-last > .fm-fence) {
+        padding-bottom: 0;
+    }
+
+    .fm-wash > .cm-line {
+        box-sizing: border-box;
+        width: max-content;
+        min-width: 100%;
+        white-space: pre;
+    }
+
+    .fm-fence {
+        color: var(--mute);
+        opacity: 0;
+        transition: opacity 0.18s;
+    }
+
+    .fm-active .fm-fence {
+        opacity: 0.85;
+    }
+
+    .fm-keyword {
+        color: var(--accent);
+    }
+
+    .fm-string {
+        color: var(--string);
+    }
+
+    .fm-comment {
+        color: var(--mute);
+    }
+
+    .fm-line-rule {
+        background: linear-gradient(var(--line), var(--line)) center / 100% 1px no-repeat
+            content-box;
+        color: transparent;
+    }
+
+    .fm-line-rule.fm-active {
+        background: none;
+        color: var(--mute);
+    }
+
+    .fm-table {
+        overflow-x: auto;
+        padding-block: max(0px, calc(0.6em - var(--block-gap)))
+            max(0px, calc(1.2em - var(--block-gap)));
+        cursor: text;
+        scrollbar-width: thin;
+        scrollbar-color: var(--line) transparent;
+    }
+
+    :is([class*='fm-line-'], .fm-frame) + .fm-table {
+        padding-top: 0.6em;
+    }
+
+    .fm-table:has(+ :is([class*='fm-line-'], .fm-frame)) {
+        padding-bottom: 1.2em;
+    }
+
+    .fm-table table {
+        width: 100%;
+        border-spacing: 0;
+        font-variant-numeric: tabular-nums;
+        white-space: normal;
+        word-break: normal;
+        overflow-wrap: break-word;
+    }
+
+    .fm-table :is(th, td) {
+        padding: 0.42em 0;
+        border-bottom: 1px solid var(--line);
+        font-weight: 400;
+        vertical-align: baseline;
+    }
+
+    .fm-table :is(th, td) + :is(th, td) {
+        padding-left: 1em;
+    }
+
+    .fm-table th {
+        border-color: var(--mute);
+        color: var(--mute);
+        font-size: 0.86em;
+    }
+
+    /* names next to numbers, any other table shares the width by content */
+    .fm-table th:first-child:has(+ [style*='right']) {
+        width: 50%;
+    }
+
+    .fm-table tbody tr:last-child > td {
+        border-bottom: 0;
+    }
+
+    .fm-bold {
+        font-weight: 700;
+    }
+
+    .fm-line-heading .fm-bold {
+        font-weight: inherit;
+    }
+
+    /* the italic and the code font would stretch their row with its line height */
+    .fm-italic {
+        font-style: italic;
+        line-height: 1;
+    }
+
+    .fm-strike {
+        text-decoration: line-through 1px;
+    }
+
+    .fm-code {
+        padding: 0.15em 0.4em;
+        border-radius: 5px;
+        background: var(--wash);
+        font: 0.88em / 1 var(--font-code);
+        font-variant-ligatures: none;
+    }
+
+    .fm-link {
+        color: var(--accent);
+        text-decoration: underline;
+        text-underline-offset: 3px;
+    }
+
+    &[data-ctrl] .fm-link[data-url] {
+        cursor: pointer;
+    }
+
+    .fm-faded {
+        color: var(--mute);
+        opacity: 0.85;
+    }
+
     .fm-mark {
         position: absolute;
         top: var(--space-above);
@@ -193,14 +360,19 @@
         vertical-align: 0;
     }
 
-    .fm-mark-task {
-        display: grid;
-        align-items: center;
+    /* 44 px to click, the box in its middle keeps the place of the other marks */
+    .fm-task {
+        display: block;
+        width: 44px;
         height: 1.7em;
+        margin-right: -13px;
+        text-align: center;
+        cursor: pointer;
     }
 
     .fm-mark-task svg {
         width: 18px;
+        vertical-align: middle;
         fill: none;
         stroke: currentColor;
         stroke-width: 1.5;

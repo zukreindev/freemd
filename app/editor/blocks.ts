@@ -1,6 +1,7 @@
 import { markdown } from '@codemirror/lang-markdown';
 import { yamlFrontmatter } from '@codemirror/lang-yaml';
 import { ensureSyntaxTree, LanguageSupport, syntaxTree } from '@codemirror/language';
+import { languages } from '@codemirror/language-data';
 import { EditorState } from '@codemirror/state';
 import type { Line, Text } from '@codemirror/state';
 import type { Input, SyntaxNode } from '@lezer/common';
@@ -58,10 +59,11 @@ const hasFrontmatter = (input: Input) =>
     FRONTMATTER_CLOSING.test(input.read(FRONTMATTER_OPENING.length, input.length));
 
 const { parser: frontmatterParser } = yamlFrontmatter({
-    content: markdown({ extensions: GFM }).language,
+    content: markdown({ extensions: GFM, codeLanguages: languages }).language,
 }).language;
 
 const { language } = markdown({
+    codeLanguages: languages,
     extensions: [
         GFM,
         {
@@ -240,7 +242,7 @@ export const readBlocks = (state: EditorState, range: Span = { from: 0, to: stat
     return blocks.filter((block) => block.from <= range.to && block.to >= range.from);
 };
 
-export const activeBlocks = (state: EditorState, blocks: Block[]) =>
+export const activeBlocks = ({ selection }: Pick<EditorState, 'selection'>, blocks: Block[]) =>
     blocks.filter((block) =>
-        state.selection.ranges.some((range) => range.from <= block.to && range.to >= block.from),
+        selection.ranges.some((range) => range.from <= block.to && range.to >= block.from),
     );

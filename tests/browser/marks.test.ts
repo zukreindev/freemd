@@ -1,91 +1,33 @@
-import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
-import { EditorView, keymap } from '@codemirror/view';
-import type {} from '@vitest/browser-playwright';
 import { beforeAll, beforeEach, expect, test } from 'vitest';
-import { cdp, page, userEvent } from 'vitest/browser';
-import { markdownLanguage } from '~/editor/blocks';
-import { hangingMarks } from '~/editor/marks';
-import '~/assets/css/tokens.css';
-import '~/assets/css/editor.css';
-
-const SAMPLE = '# Bir\n\nmetin\n\n- iki\n  - üç\n\n> dört\n> beş\n\n- [ ] altı';
-
-const SOURCE_MARK = /^(?:\s|>|#+ |[-*+] (?:\[.\] )?|\d+[.)] )*/;
-
-let view: EditorView;
-
-const lineElement = (line: number) =>
-    view.contentDOM.querySelectorAll<HTMLElement>('.cm-line')[line - 1]!;
-
-const letters = (line: number) => {
-    const walker = document.createTreeWalker(lineElement(line), NodeFilter.SHOW_TEXT, (node) =>
-        node.parentElement!.closest('.fm-mark')
-            ? NodeFilter.FILTER_REJECT
-            : NodeFilter.FILTER_ACCEPT,
-    );
-    const range = document.createRange();
-
-    range.setStart(walker.nextNode()!, 0);
-    range.setEnd(walker.currentNode, walker.currentNode.nodeValue!.length);
-
-    return range;
-};
-
-const textRect = (line: number) => letters(line).getBoundingClientRect().toJSON();
-const textLeft = (line: number) => textRect(line).left;
-const lineHeight = (line: number) => lineElement(line).getBoundingClientRect().height;
-const lineText = (line: number) => view.state.doc.line(line).text;
-const cursorPos = () => view.state.selection.main.head;
-const cursorLine = () => view.state.doc.lineAt(cursorPos()).number;
-
-const setText = (text: string) =>
-    view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text } });
-
-const select = (anchor: number, head = anchor) => {
-    view.focus();
-    view.dispatch({ selection: { anchor, head } });
-};
-
-const placeCursorAtTextStart = (line: number) =>
-    select(view.state.doc.line(line).from + SOURCE_MARK.exec(lineText(line))![0].length);
-const placeCursorAtTextEnd = (line: number) => select(view.state.doc.line(line).to);
-const placeCursor = placeCursorAtTextEnd;
-
-const selectLine = (line: number) => {
-    const { from, to } = view.state.doc.line(line);
-
-    select(from, to);
-};
-
-const press = (key: string) => userEvent.keyboard(`{${key}}`);
-
-const clickMark = (line: number) =>
-    userEvent.click(lineElement(line).querySelector<HTMLElement>('.fm-mark')!);
-
-const clipboardText = (type: 'copy' | 'cut') => {
-    const event = new ClipboardEvent(type, {
-        bubbles: true,
-        cancelable: true,
-        clipboardData: new DataTransfer(),
-    });
-
-    view.contentDOM.dispatchEvent(event);
-
-    return event.clipboardData!.getData('text/plain');
-};
-
-const copiedText = () => clipboardText('copy');
-const cutText = () => clipboardText('cut');
-
-const drag = (from: [number, number], to: [number, number]) =>
-    userEvent.pointer([
-        { coords: { x: from[0], y: from[1] }, keys: '[MouseLeft>]' },
-        { coords: { x: to[0], y: to[1] } },
-        { keys: '[/MouseLeft]' },
-    ]);
-
-const rowCenter = ({ top, bottom }: DOMRect) => (top + bottom) / 2;
-const caretLeft = () => view.coordsAtPos(cursorPos(), 1)!.left;
+import { page, userEvent } from 'vitest/browser';
+import {
+    SAMPLE,
+    caretLeft,
+    clickMark,
+    compose,
+    copiedText,
+    cursorLine,
+    cursorPos,
+    cutText,
+    drag,
+    letters,
+    lineElement,
+    lineHeight,
+    lineText,
+    loadFonts,
+    openEditor,
+    placeCursor,
+    placeCursorAtTextEnd,
+    placeCursorAtTextStart,
+    press,
+    rowCenter,
+    select,
+    selectLine,
+    setText,
+    textLeft,
+    textRect,
+    view,
+} from './editor';
 
 const markLook = (line: number) => {
     const { content, opacity } = getComputedStyle(
@@ -96,42 +38,8 @@ const markLook = (line: number) => {
     return opacity === '0' ? '' : content.replaceAll('"', '');
 };
 
-const compose = async (steps: string[]) => {
-    for (const text of steps) {
-        await cdp().send('Input.imeSetComposition', {
-            text,
-            selectionStart: text.length,
-            selectionEnd: text.length,
-        });
-    }
-
-    await cdp().send('Input.insertText', { text: steps.at(-1)! });
-};
-
-beforeAll(async () => {
-    await Promise.all(
-        ['400 17px', '500 17px', '700 17px'].map((font) =>
-            document.fonts.load(`${font} "Schibsted Grotesk"`, 'aığ'),
-        ),
-    );
-    await document.fonts.load('400 17px "JetBrains Mono"', 'aığ');
-    await document.fonts.ready;
-});
-
-beforeEach(() => {
-    view?.destroy();
-    view = new EditorView({
-        parent: document.body,
-        doc: SAMPLE,
-        extensions: [
-            history(),
-            keymap.of([...defaultKeymap, ...historyKeymap]),
-            EditorView.lineWrapping,
-            markdownLanguage,
-            hangingMarks,
-        ],
-    });
-});
+beforeAll(loadFonts);
+beforeEach(() => openEditor());
 
 test('imleç bloğa girince metin kaymaz', async () => {
     for (const line of [1, 5, 6, 8, 9, 11]) {

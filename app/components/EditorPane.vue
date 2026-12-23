@@ -6,7 +6,10 @@
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
 import { EditorView, keymap } from '@codemirror/view';
 import { markdownLanguage } from '~/editor/blocks';
+import { inlineMarks, links } from '~/editor/inline';
 import { hangingMarks } from '~/editor/marks';
+import { tables } from '~/editor/table';
+import { taskBoxes } from '~/editor/tasks';
 
 const SAMPLE = `---
 tarih: 2026-12-23
@@ -14,14 +17,15 @@ tarih: 2026-12-23
 
 # Ekşi maya ekmeği
 
-Hamurun işi çoğunlukla beklemek. Senin payın yarım saat, gerisi un, su ve zaman.
+Hamurun işi çoğunlukla **beklemek**. Senin payın yarım saat, gerisi un, su ve *zaman*. Fırını ~~200~~ \`250 °C\` yap, gerisi [tarifte](https://tr.wikipedia.org/wiki/Ekmek).
 
 ## Malzeme
 
-| Malzeme     | Gram |
-| ----------- | ---: |
-| Ekmeklik un |  450 |
-| Su          |  360 |
+| Malzeme         | Gram | Oran |
+| --------------- | ---: | ---: |
+| Ekmeklik un     |  450 |  %90 |
+| Tam buğday unu  |   50 |  %10 |
+| **Su**          |  360 |  %72 |
 
 ### Akşam
 
@@ -43,7 +47,12 @@ Hamurun işi çoğunlukla beklemek. Senin payın yarım saat, gerisi un, su ve z
 > - İkinci madde
 
 \`\`\`rust
-fn main() {}
+fn kaydet(yol: &Path, metin: &str) -> io::Result<()> {
+    // Önce geçici dosyaya yaz, sonra yerine taşı. Yarıda kalırsa asıl dosya olduğu gibi kalır.
+    let gecici = yol.with_extension("tmp");
+    fs::write(&gecici, metin)?;
+    fs::rename(gecici, yol)
+}
 \`\`\`
 
 - Madde içinde kod
@@ -74,6 +83,10 @@ onMounted(() => {
             EditorView.lineWrapping,
             markdownLanguage,
             hangingMarks,
+            inlineMarks,
+            tables,
+            taskBoxes,
+            links((url) => window.open(url)),
         ],
     });
 });

@@ -7,7 +7,7 @@ import { activeBlocks, levelsAround, parsedTree, readBlocks } from './blocks';
 import type { Block, Span } from './blocks';
 
 const TASK_BOX =
-    '<svg viewBox="0 0 18 18"><rect x="1" y="1" width="16" height="16" rx="5" /><path d="M5 9.3l2.7 2.7L13 6.4" /></svg>';
+    '<span class="fm-task"><svg viewBox="0 0 18 18"><rect x="1" y="1" width="16" height="16" rx="5" /><path d="M5 9.3l2.7 2.7L13 6.4" /></svg></span>';
 
 type Sign = {
     kind: 'heading' | 'bullet' | 'ordered' | 'task' | 'quote';
