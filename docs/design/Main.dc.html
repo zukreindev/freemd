@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>FreeMD editör</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:ital,wght@0,400..800;1,400..800&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+body{margin:0}
+.fm{--bg:#fff;--ink:#17191e;--mute:#666c77;--wash:#f4f5f7;--line:#e3e5e9;--str:#8a4b08;--a:var(--ac,#2347d9)}
+.fm.dark{--bg:#17181b;--ink:#e6e7ea;--mute:#989ea9;--wash:#202226;--line:#2e3136;--str:#e0b67a;--a:color-mix(in oklab,var(--ac,#2347d9) 52%,white)}
+.fm *{box-sizing:border-box;scrollbar-width:thin;scrollbar-color:var(--line) transparent}.fm button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}.fm button:focus-visible{outline:2px solid var(--a);outline-offset:-3px;border-radius:8px}
+.fm ::selection{background:color-mix(in oklab,var(--a) 24%,transparent)}
+.ch{transition:opacity .5s}.quiet .ch{opacity:0}.quiet .nav{opacity:.35}
+.hv:hover,.wc:hover{background:var(--wash)}.nav .hv:hover{background:var(--line)}.wx:hover{background:#c42b1c;color:#fff}
+.b{display:grid;grid-template-columns:64px minmax(0,1fr) 64px;font-size:1em;line-height:1.7}
+.g{text-align:right;padding-right:18px;white-space:nowrap;user-select:none}.m{color:var(--mute);font-weight:500;transition:opacity .18s,color .18s}.on .m{color:var(--a)}
+.h1 .m,.h2 .m,.h3 .m{font-size:max(.5em,1rem);opacity:0;letter-spacing:.04em}.on.h1 .m,.on.h2 .m,.on.h3 .m{opacity:1}
+.c{display:grid;grid-template-columns:minmax(0,1fr);position:relative}.t,.c textarea{grid-area:1/1;font:inherit;letter-spacing:inherit;white-space:pre-wrap;overflow-wrap:break-word;margin:0;padding:0;border:0}
+.c textarea{display:block;width:100%;height:100%;resize:none;overflow:hidden;background:none;color:transparent;caret-color:var(--a);outline:0}
+.h1{font-size:2.5em;line-height:1.12;font-weight:750;letter-spacing:-.025em;margin-bottom:.35em}.h2{font-size:1.5em;line-height:1.3;font-weight:700;letter-spacing:-.012em;margin:1.35em 0 .3em}.h3{font-size:1.15em;font-weight:700;margin:1.2em 0 .2em}
+.p{margin-bottom:.8em}.li,.task{margin-bottom:.3em}.q{font-size:1.15em;font-weight:500;line-height:1.55;margin:1.1em 0}.q .m{font-size:1.5em;line-height:0;vertical-align:-.28em}.on.q .m{font-size:1em;vertical-align:0}
+.code,.tb.on{font:400 .86em/1.75 "JetBrains Mono",ui-monospace,Consolas,monospace;margin:1.2em 0;font-variant-ligatures:none}.code .c,.tb.on .c{background:var(--wash);border-radius:10px;margin-inline:-20px;padding:16px 20px}
+.tb{margin:.6em 0 1.2em}.tb table{grid-area:1/1;width:100%;border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-nums}.tb th,.tb td{text-align:right;font-weight:400;padding:.42em 0;border-bottom:1px solid var(--line)}.tb thead th{color:var(--mute);font-size:.86em;border-color:var(--mute)}.tb th:not(:first-child),.tb td{padding-left:1em}.tb th:first-child{text-align:left;width:50%}.tb tbody tr:last-child>*{border-bottom:0}
+.done .t{color:var(--mute);text-decoration:line-through;text-decoration-thickness:1px}
+.bo{font-weight:700}.it{font-style:italic}.cd{font:.88em "JetBrains Mono",ui-monospace,Consolas,monospace;background:var(--wash);border-radius:5px;padding:.15em .4em}.lk{color:var(--a);text-decoration:underline;text-underline-offset:3px}
+.mk,.cm,.ph{color:var(--mute)}.mk{opacity:.85}.fb{text-shadow:.35px 0 currentColor,-.35px 0 currentColor}.fc{background:var(--wash)}.kw{color:var(--a)}.st{color:var(--str)}
+.caret{display:inline-block;width:0;height:0;position:relative;vertical-align:baseline}.caret::after{content:"";position:absolute;left:0;bottom:-.22em;width:2px;height:1.15em;background:var(--a);animation:bl 1.1s steps(1) infinite}
+@keyframes bl{50%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.caret::after{animation:none}.ch,.m{transition:none}}
+@media (max-width:720px){.b{grid-template-columns:44px minmax(0,1fr) 20px}.g{padding-right:12px}.h1{font-size:2em}.nav{position:absolute;z-index:1;inset:0 auto 0 0;box-shadow:0 0 0 1px var(--line),0 12px 40px #0003}}
+</style>
+</helmet>
+<div class="fm {{theme}} {{quiet}}" ref="{{root}}" onMouseMove="{{wake}}" style="--ac: {{accent}}; position: relative; display: flex; height: 100vh; min-height: 480px; overflow: hidden; background: var(--bg); color: var(--ink); font-family: 'Schibsted Grotesk', 'Segoe UI', system-ui, sans-serif; font-size: 14px; line-height: 1.5">
+
+<button class="ch hv" onClick="{{togglePanel}}" aria-label="Kenar çubuğunu aç veya kapat" aria-expanded="{{open}}" style="position: absolute; z-index: 2; left: 6px; top: 0; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 8px">
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="2" y="3" width="14" height="12" rx="2.5"></rect><path d="M7 3v12"></path></svg>
+</button>
+
+<sc-if value="{{open}}" hint-placeholder-val="{{ true }}">
+<nav class="ch nav" aria-label="Kenar çubuğu" style="flex: 0 0 auto; width: 248px; display: flex; flex-direction: column; background: var(--wash); padding: 52px 10px 10px">
+<div style="display: flex; gap: 4px; padding-bottom: 10px">
+<button onClick="{{showFiles}}" aria-pressed="{{isFiles}}" style="height: 44px; padding: 0 12px; font-weight: {{filesW}}; color: {{filesC}}">Dosyalar</button>
+<button onClick="{{showOutline}}" aria-pressed="{{isOutline}}" style="height: 44px; padding: 0 12px; font-weight: {{outlineW}}; color: {{outlineC}}">Anahat</button>
+</div>
+<div style="flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 2px">
+<sc-for list="{{navItems}}" as="n" hint-placeholder-count="3">
+<button class="hv" onClick="{{n.go}}" aria-current="{{n.cur}}" style="flex: 0 0 auto; min-height: 40px; display: flex; align-items: center; gap: 8px; text-align: left; border-radius: 8px; padding: 8px 12px 8px {{n.pad}}px; color: {{n.color}}; font-weight: {{n.weight}}"><span style="flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{n.name}}</span><sc-if value="{{n.dirty}}" hint-placeholder-val="{{ false }}"><span role="img" aria-label="Kaydedilmedi" style="flex: 0 0 auto; width: 6px; height: 6px; border-radius: 50%; background: var(--a)"></span></sc-if></button>
+</sc-for>
+</div>
+</nav>
+</sc-if>
+
+<main style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column">
+<header class="ch" style="flex: 0 0 44px; display: flex; align-items: center; padding-left: 60px">
+<div style="flex: 1 1 auto; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 8px; color: var(--mute); padding-left: 78px; position: relative"><button class="hv" onClick="{{toggleMenu}}" aria-expanded="{{menu}}" style="height: 36px; min-width: 0; padding: 0 10px; display: flex; align-items: center; gap: 6px; border-radius: 8px"><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{title}}</span><svg aria-hidden="true" width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" style="flex: 0 0 auto"><path d="M2 3.7L5 6.7l3-3"></path></svg></button><sc-if value="{{dirty}}" hint-placeholder-val="{{ false }}"><span role="img" aria-label="Kaydedilmedi" style="flex: 0 0 auto; width: 6px; height: 6px; border-radius: 50%; background: var(--a)"></span></sc-if>
+<sc-if value="{{menu}}" hint-placeholder-val="{{ false }}"><div style="position: absolute; z-index: 3; top: 42px; width: 268px; padding: 6px; display: flex; flex-direction: column; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 16px 48px #0000002e">
+<sc-for list="{{menuItems}}" as="x" hint-placeholder-count="5"><button class="hv" onClick="{{x.go}}" style="height: 40px; padding: 0 12px; display: flex; align-items: center; justify-content: space-between; border-radius: 9px"><span>{{x.name}}</span><span style="color: var(--mute)">{{x.keys}}</span></button></sc-for>
+<a class="hv" href="Aktar.dc.html" style="height: 40px; padding: 0 12px; display: flex; align-items: center; justify-content: space-between; border-radius: 9px; color: inherit; text-decoration: none"><span>Dışa aktar</span><span style="color: var(--mute)">Ctrl E</span></a>
+</div></sc-if></div>
+<div style="flex: 0 0 auto; display: flex">
+<button class="wc" aria-label="Simge durumuna küçült" style="width: 46px; height: 44px; display: grid; place-items: center"><svg aria-hidden="true" width="10" height="10" fill="none" stroke="currentColor"><path d="M0 5.5h10"></path></svg></button>
+<button class="wc" aria-label="Ekranı kapla" style="width: 46px; height: 44px; display: grid; place-items: center"><svg aria-hidden="true" width="10" height="10" fill="none" stroke="currentColor"><rect x=".5" y=".5" width="9" height="9" rx="1.5"></rect></svg></button>
+<button class="wc wx" aria-label="Kapat" style="width: 46px; height: 44px; display: grid; place-items: center"><svg aria-hidden="true" width="10" height="10" fill="none" stroke="currentColor"><path d="M.5.5l9 9M9.5.5l-9 9"></path></svg></button>
+</div>
+</header>
+
+<div onMouseDown="{{closeMenu}}" style="flex: 1 1 auto; min-height: 0; overflow-y: auto; mask-image: linear-gradient(to top, transparent, #000 28px); font-size: {{fs}}px">
+<div style="max-width: 808px; margin: 0 auto; padding: 44px 0 80px">
+<sc-for list="{{blocks}}" as="b" hint-placeholder-count="8">
+<div class="b {{b.cls}}" data-i="{{b.i}}">
+<div class="g"><sc-if value="{{b.showBox}}" hint-placeholder-val="{{ false }}"><button onClick="{{b.toggle}}" aria-label="{{b.boxLabel}}" aria-pressed="{{b.done}}" style="width: 44px; height: 1.7em; margin-right: -13px; display: inline-grid; place-items: center; vertical-align: top"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke-width="1.5"><rect x="1" y="1" width="16" height="16" rx="5" style="fill: {{b.boxFill}}; stroke: {{b.boxLine}}"></rect><path d="M5 9.3l2.7 2.7L13 6.4" style="stroke: {{b.tick}}; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"></path></svg></button></sc-if><sc-if value="{{b.mark}}" hint-placeholder-val="{{ true }}"><span class="m" aria-hidden="true">{{b.mark}}</span></sc-if></div>
+<div class="c">
+<sc-if value="{{b.table}}" hint-placeholder-val="{{ false }}"><table aria-hidden="true"><thead><tr><sc-for list="{{b.head}}" as="h" hint-placeholder-count="3"><th scope="col">{{h.t}}</th></sc-for></tr></thead><tbody><sc-for list="{{b.rows}}" as="r" hint-placeholder-count="4"><tr><th scope="row">{{r.name}}</th><sc-for list="{{r.cells}}" as="d" hint-placeholder-count="2"><td>{{d.t}}</td></sc-for></tr></sc-for></tbody></table></sc-if>
+<sc-if value="{{b.text}}" hint-placeholder-val="{{ true }}"><div class="t" aria-hidden="true"><sc-if value="{{b.caretStart}}" hint-placeholder-val="{{ false }}"><i class="caret"></i></sc-if><sc-for list="{{b.segs}}" as="s" hint-placeholder-count="1"><span class="{{s.c}}">{{s.t}}</span></sc-for><sc-if value="{{b.caretEnd}}" hint-placeholder-val="{{ false }}"><i class="caret"></i></sc-if></div></sc-if>
+<textarea rows="1" spellcheck="false" aria-label="{{b.label}}" value="{{b.body}}" onChange="{{b.edit}}" onFocus="{{b.focus}}" onKeyDown="{{b.key}}"></textarea>
+</div>
+</div>
+</sc-for>
+<sc-if value="{{blank}}" hint-placeholder-val="{{ false }}">
+<div style="margin: 40px 64px 0; display: flex; flex-direction: column; align-items: flex-start; font-size: 15px; color: var(--mute)">
+<button class="hv" onClick="{{openSample}}" style="min-height: 44px; margin-left: -12px; padding: 0 12px; display: flex; align-items: center; gap: 24px; border-radius: 8px"><span style="width: 84px; text-align: left; color: var(--ink)">Dosya aç</span><span>Ctrl O</span></button>
+<button class="hv" onClick="{{openFolder}}" style="min-height: 44px; margin-left: -12px; padding: 0 12px; display: flex; align-items: center; gap: 24px; border-radius: 8px"><span style="width: 84px; text-align: left; color: var(--ink)">Klasör aç</span><span>Ctrl Shift O</span></button>
+</div>
+</sc-if>
+</div>
+</div>
+
+<footer class="ch" style="flex: 0 0 44px; display: flex; align-items: center; justify-content: flex-end; gap: 4px; padding-right: 6px; color: var(--mute)">
+<span style="font-variant-numeric: tabular-nums">{{words}} kelime</span>
+<button class="hv" onClick="{{toggleTheme}}" aria-label="{{themeLabel}}" style="width: 44px; height: 44px; display: grid; place-items: center; border-radius: 8px"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18"><circle cx="9" cy="9" r="6.3" fill="none" stroke="currentColor" stroke-width="1.4"></circle><path d="M9 2.7a6.3 6.3 0 0 1 0 12.6z" fill="currentColor"></path></svg></button>
+</footer>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":false},"accent":{"editor":"color","default":"#2347d9","options":["#2347d9","#b4235a","#0b6e6e","#17191e"]},"fs":{"editor":"range","default":17,"min":15,"max":21,"step":1,"unit":"px"},"open":{"editor":null},"tab":{"editor":null},"doc":{"editor":null},"$preview":{"width":1200,"height":820}}'>
+const DOCS = {
+  ekmek: { name: 'Ekşi maya ekmeği', at: 1, raw: [
+    '# Ekşi maya ekmeği',
+    'Hamurun işi çoğunlukla **beklemek**. Senin payın yarım saat, gerisi un, su ve *zaman*.',
+    '## Malzeme',
+    '| Malzeme         | Gram | Oran |\n| --------------- | ---: | ---: |\n| Ekmeklik un     |  450 |  %90 |\n| Tam buğday unu  |   50 |  %10 |\n| Su              |  360 |  %72 |\n| Aktif maya      |  100 |  %20 |\n| Tuz             |   10 |   %2 |',
+    '## Akşam',
+    '- [x] Mayayı besle, iki katına çıkmasını bekle',
+    '- [x] Un ile suyu karıştır, 40 dakika dinlendir',
+    '- [ ] Mayayı ve tuzu ekle, yarım saat arayla dört kez katla',
+    '## Sabah',
+    '- Döküm tencereyi fırında **250 °C** olana kadar ısıt',
+    '- Kapaklı 20, kapaksız 25 dakika pişir',
+    '> Kesmeden önce bir saat bekle. En zor kısmı bu.'
+  ] },
+  freemd: { name: 'FreeMD', at: 2, raw: [
+    '# FreeMD',
+    'Sade bir Markdown editörü. Yazdığın yer ile okuduğun yer **aynı sayfa**.',
+    '## Nasıl çalışır',
+    'Başlık, liste ve alıntı işaretleri kenar boşluğunda durur, metin yerinden oynamaz.',
+    '```rust\nfn kaydet(yol: &Path, metin: &str) -> io::Result<()> {\n    // Önce geçici dosyaya yaz, sonra yerine taşı\n    let gecici = yol.with_extension("tmp");\n    fs::write(&gecici, metin)?;\n    fs::rename(gecici, yol)\n}\n```',
+    '## Kısayollar',
+    '- `Ctrl S` kaydeder',
+    '- `Ctrl O` dosya açar',
+    '- `Ctrl Shift O` klasör açar'
+  ] },
+  okuma: { name: 'Okuma listesi', at: 0, raw: [
+    '# Okuma listesi',
+    '- [x] Kürk Mantolu Madonna, *Sabahattin Ali*',
+    '- [ ] Saatleri Ayarlama Enstitüsü, *Ahmet Hamdi Tanpınar*',
+    '- [ ] Tutunamayanlar, *Oğuz Atay*'
+  ] },
+  yeni: { name: 'Adsız', at: 0, raw: ['# '] }
+};
+const LABEL = { h1: 'Başlık 1', h2: 'Başlık 2', h3: 'Başlık 3', p: 'Paragraf', li: 'Liste maddesi', task: 'Görev', q: 'Alıntı', code: 'Kod', tb: 'Tablo' };
+const ZW = '\u200b';
+
+function parse(raw) {
+  let m;
+  if ((m = raw.match(/^```(\w*)\n([\s\S]*?)\n?```$/))) return { k: 'code', pre: '```' + m[1] + '\n', body: m[2], post: '\n```' };
+  if (/^\|.*\n\|[\s:|-]+/.test(raw)) return { k: 'tb', pre: '', body: raw, post: '' };
+  if ((m = raw.match(/^(#{1,3}) /))) return { k: 'h' + m[1].length, pre: m[0], body: raw.slice(m[0].length), post: '' };
+  if ((m = raw.match(/^- \[([ x])\] /))) return { k: 'task', done: m[1] === 'x', pre: m[0], body: raw.slice(m[0].length), post: '' };
+  if ((m = raw.match(/^([->]) /))) return { k: m[1] === '-' ? 'li' : 'q', pre: m[0], body: raw.slice(2), post: '' };
+  return { k: 'p', pre: '', body: raw, post: '' };
+}
+function inline(text, on) {
+  const out = [];
+  const put = (t, c) => { if (t) out.push({ t, c }); };
+  const re = /(\*\*[^*]+\*\*)|(\*[^*]+\*)|(`[^`]+`)|(\[[^\]]+\]\([^)]*\))/g;
+  let at = 0, m;
+  while ((m = re.exec(text))) {
+    put(text.slice(at, m.index), '');
+    const s = m[0], n = m[1] ? 2 : 1;
+    if (m[4]) {
+      const cut = s.indexOf('](');
+      if (on) { put('[', 'mk'); put(s.slice(1, cut), 'lk'); put(s.slice(cut), 'mk'); } else put(s.slice(1, cut), 'lk');
+    } else {
+      const c = m[1] ? 'bo' : m[2] ? 'it' : 'cd', a = m[1] ? 'fb' : m[2] ? '' : 'fc';
+      if (on) { put(s.slice(0, n), 'mk'); put(s.slice(n, -n), a); put(s.slice(-n), 'mk'); } else put(s.slice(n, -n), c);
+    }
+    at = m.index + s.length;
+  }
+  put(text.slice(at), '');
+  return out;
+}
+function paint(code) {
+  return code.split(/(\/\/.*|"[^"\n]*"|\b(?:fn|let|mut|pub|use|struct|impl|return|match|if|else|for|in|const|async|await)\b)/).filter(Boolean)
+    .map((t) => ({ t, c: t.startsWith('//') ? 'cm' : t[0] === '"' ? 'st' : /^[a-z]+$/.test(t) && /^(fn|let|mut|pub|use|struct|impl|return|match|if|else|for|in|const|async|await)$/.test(t) ? 'kw' : '' }));
+}
+const cells = (line) => line.split('|').slice(1, -1).map((t) => ({ t: t.trim() }));
+
+class Component extends DCLogic {
+  state = { raw: {}, dirty: {}, at: {}, quiet: false, touched: false };
+
+  cur() { return this.state.doc ?? this.props.doc ?? 'ekmek'; }
+  raws(id) { return this.state.raw[id] ?? DOCS[id].raw; }
+  write(raw, at, caret) {
+    const id = this.cur();
+    if (caret != null) this.want = { at, caret };
+    this.setState((s) => ({ raw: { ...s.raw, [id]: raw }, dirty: { ...s.dirty, [id]: true }, at: { ...s.at, [id]: at }, quiet: true, touched: true, menu: false }));
+  }
+  go(at, caret) {
+    this.want = { at, caret };
+    const id = this.cur();
+    this.setState((s) => ({ at: { ...s.at, [id]: at }, touched: true }));
+  }
+  componentDidUpdate() {
+    const w = this.want;
+    if (!w || !this.el) return;
+    this.want = null;
+    const ta = this.el.querySelector('[data-i="' + w.at + '"] textarea');
+    if (!ta) return;
+    ta.focus();
+    const c = Math.min(w.caret, ta.value.length);
+    ta.setSelectionRange(c, c);
+  }
+  key(e, i, b) {
+    if (b.k === 'code' || b.k === 'tb') return;
+    const raw = this.raws(this.cur()), ta = e.target, s = ta.selectionStart, z = ta.selectionEnd;
+    const put = (n, ...x) => { const r = raw.slice(); r.splice(i, n, ...x); return r; };
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      if (b.k === 'p' && /^```\w*$/.test(b.body)) return this.write(put(1, b.body + '\n\n```'), i, 0);
+      if (!b.body && b.pre) return this.write(put(1, ''), i, 0);
+      const next = b.k === 'li' ? '- ' : b.k === 'task' ? '- [ ] ' : '';
+      this.write(put(1, b.pre + b.body.slice(0, s), next + b.body.slice(z)), i + 1, 0);
+    } else if (e.key === 'Backspace' && s === 0 && z === 0) {
+      if (b.pre) { e.preventDefault(); return this.write(put(1, b.body), i, 0); }
+      const prev = i > 0 && parse(raw[i - 1]);
+      if (!prev || prev.k === 'code' || prev.k === 'tb') return;
+      e.preventDefault();
+      const r = raw.slice(); r.splice(i - 1, 2, raw[i - 1] + b.body);
+      this.write(r, i - 1, prev.body.length);
+    } else if (e.key === 'ArrowUp' && z === 0 && i > 0) { e.preventDefault(); this.go(i - 1, 1e6); }
+    else if (e.key === 'ArrowDown' && s === ta.value.length && i < raw.length - 1) { e.preventDefault(); this.go(i + 1, 0); }
+  }
+  block(text, i, on, blank) {
+    const b = parse(text), touched = this.state.touched;
+    const table = b.k === 'tb' && !on;
+    const empty = blank && !b.body;
+    const segs = empty ? [{ t: 'Başlık', c: 'ph' }] : b.k === 'code' ? paint(b.body) : b.k === 'tb' ? [{ t: b.body, c: '' }] : inline(b.body, on);
+    const lines = table ? b.body.split('\n') : [];
+    const raw = () => this.raws(this.cur());
+    const swap = (x) => { const r = raw().slice(); r.splice(i, 1, ...x); return r; };
+    return {
+      ...b, i, on, table, text: !table, segs: [...segs, { t: ZW, c: '' }],
+      cls: b.k + (on ? ' on' : '') + (b.done ? ' done' : ''),
+      label: LABEL[b.k],
+      mark: b.k[0] === 'h' ? b.pre.trim() : b.k === 'li' ? (on ? '-' : '•') : b.k === 'q' ? (on ? '>' : '“') : '',
+      showBox: b.k === 'task',
+      boxLabel: b.done ? 'Yapılmadı olarak işaretle' : 'Yapıldı olarak işaretle',
+      boxFill: b.done ? 'var(--a)' : 'transparent', boxLine: b.done || on ? 'var(--a)' : 'var(--mute)', tick: b.done ? 'var(--bg)' : 'transparent',
+      caretStart: on && !touched && empty, caretEnd: on && !touched && !empty,
+      head: table ? cells(lines[0]) : [],
+      rows: lines.slice(2).map((l) => { const c = cells(l); return { name: c[0] ? c[0].t : '', cells: c.slice(1) }; }),
+      toggle: () => this.write(swap([(b.done ? '- [ ] ' : '- [x] ') + b.body]), i),
+      focus: () => { const id = this.cur(); if (!on || !touched) this.setState((s) => ({ at: { ...s.at, [id]: i }, touched: true })); },
+      edit: (e) => {
+        const v = e.target.value;
+        if (b.k !== 'code' && b.k !== 'tb' && v.includes('\n')) {
+          const x = v.split(/\n+/); x[0] = b.pre + x[0];
+          return this.write(swap(x), i + x.length - 1, 1e6);
+        }
+        this.write(swap([b.pre + v + b.post]), i);
+      },
+      key: (e) => this.key(e, i, b)
+    };
+  }
+  renderVals() {
+    const S = this.state, P = this.props, id = this.cur();
+    const raw = this.raws(id), at = S.at[id] ?? DOCS[id].at;
+    const dark = S.dark ?? P.dark ?? false, open = S.open ?? P.open ?? window.innerWidth > 720, tab = S.tab ?? P.tab ?? 'files';
+    const blank = id === 'yeni' && raw.length === 1;
+    const blocks = raw.map((t, i) => this.block(t, i, i === at, blank));
+    const heads = blocks.filter((b) => b.k[0] === 'h' && b.body);
+    const here = heads.filter((b) => b.i <= at).pop();
+    const look = (cur) => ({ cur: cur ? 'true' : 'false', color: cur ? 'var(--ink)' : 'var(--mute)', weight: cur ? 650 : 450 });
+    const files = Object.keys(DOCS).filter((k) => k !== 'yeni' || id === 'yeni').map((k) => ({ ...look(k === id), name: DOCS[k].name, pad: 12, dirty: !!S.dirty[k], go: () => this.setState({ doc: k }) }));
+    const outline = heads.map((b) => ({ ...look(b === here), name: b.body, pad: 12 + (b.pre.length - 2) * 14, dirty: false, go: () => this.go(b.i, 1e6) }));
+    const isFiles = tab === 'files';
+    return {
+      root: (el) => { this.el = el; },
+      theme: dark ? 'dark' : 'light', quiet: S.quiet ? 'quiet' : '', accent: P.accent ?? '#2347d9', fs: P.fs ?? 17,
+      open, isFiles, isOutline: !isFiles,
+      filesW: isFiles ? 650 : 450, filesC: isFiles ? 'var(--ink)' : 'var(--mute)', outlineW: isFiles ? 450 : 650, outlineC: isFiles ? 'var(--mute)' : 'var(--ink)',
+      navItems: isFiles ? files : outline,
+      title: DOCS[id].name + '.md', dirty: !!S.dirty[id], blocks,
+      blank: blank && !blocks[0].body,
+      words: blocks.filter((b) => b.k !== 'code').map((b) => b.body).join(' ').split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length,
+      themeLabel: dark ? 'Gündüz görünümüne geç' : 'Gece görünümüne geç',
+      wake: () => { if (this.state.quiet) this.setState({ quiet: false }); },
+      togglePanel: () => this.setState({ open: !open }),
+      showFiles: () => this.setState({ tab: 'files' }), showOutline: () => this.setState({ tab: 'outline' }),
+      toggleTheme: () => this.setState({ dark: !dark }),
+      menu: !!S.menu, toggleMenu: () => this.setState({ menu: !S.menu }), closeMenu: () => { if (this.state.menu) this.setState({ menu: false }); },
+      menuItems: [['Yeni', 'Ctrl N', { doc: 'yeni' }], ['Dosya aç', 'Ctrl O', {}], ['Klasör aç', 'Ctrl Shift O', { open: true, tab: 'files' }], ['Kaydet', 'Ctrl S', { dirty: { ...S.dirty, [id]: false } }], ['Farklı kaydet', 'Ctrl Shift S', {}]].map(([name, keys, x]) => ({ name, keys, go: () => this.setState({ ...x, menu: false }) })),
+      openSample: () => this.setState({ doc: 'ekmek' }),
+      openFolder: () => this.setState({ doc: 'ekmek', open: true, tab: 'files' })
+    };
+  }
+}
+</script>
+</body>
+</html>
