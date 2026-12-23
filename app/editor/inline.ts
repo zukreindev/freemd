@@ -1,6 +1,6 @@
 import { syntaxTree } from '@codemirror/language';
-import { Prec, StateEffect, StateField } from '@codemirror/state';
-import type { EditorSelection, EditorState, Extension, Range, Text } from '@codemirror/state';
+import { EditorSelection, Prec, StateEffect, StateField } from '@codemirror/state';
+import type { EditorState, Extension, Range, Text } from '@codemirror/state';
 import { BlockWrapper, Decoration, EditorView, keymap, ViewPlugin } from '@codemirror/view';
 import type { ViewUpdate } from '@codemirror/view';
 import type { SyntaxNode, Tree } from '@lezer/common';
@@ -38,6 +38,8 @@ const ESCAPED = /\\([!-/:-@[-`{-~])/g;
 const FRAME = BlockWrapper.create({ tagName: 'div', attributes: { class: 'fm-frame' }, rank: 60 });
 const WASH = BlockWrapper.create({ tagName: 'div', attributes: { class: 'fm-wash' } });
 const SCROLL_MARGIN = 20;
+// a hand moves this far during a click
+const CLICK_DISTANCE = 4;
 
 type InlineSource = {
     tree: Tree;
@@ -321,8 +323,40 @@ export const pointerHold: Extension = [
     }),
 ];
 
+// the marks appear after the first click and push the text away from the pointer, so the words
+// and lines are counted from where that click has put the cursor
+const repeatedClick = EditorView.mouseSelectionStyle.of((view, pressed) => {
+    if (pressed.button !== 0 || pressed.shiftKey || pressed.detail < 2) return null;
+
+    let clicked = view.state.selection.main.head;
+
+    const rangeAt = (position: number) =>
+        pressed.detail === 2
+            ? (view.state.wordAt(position) ?? EditorSelection.cursor(position))
+            : view.state.doc.lineAt(position);
+
+    return {
+        get: ({ clientX, clientY }) => {
+            const distance = Math.hypot(clientX - pressed.clientX, clientY - pressed.clientY);
+            const start = rangeAt(clicked);
+            const end =
+                distance > CLICK_DISTANCE
+                    ? rangeAt(view.posAtCoords({ x: clientX, y: clientY }, false))
+                    : start;
+
+            return end.from < start.from
+                ? EditorSelection.single(start.to, end.from)
+                : EditorSelection.single(start.from, end.to);
+        },
+        update: ({ changes }) => {
+            clicked = changes.mapPos(clicked);
+        },
+    };
+});
+
 export const inlineMarks: Extension = [
     pointerHold,
+    repeatedClick,
     inlineDecorations,
     scrollFrame,
     Prec.high(

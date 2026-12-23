@@ -20,7 +20,7 @@ type Sign = {
 
 type BlockLines = { state: EditorState; block: Block; isActive: boolean; range: Span };
 
-class MarkWidget extends WidgetType {
+export class MarkWidget extends WidgetType {
     constructor(private readonly signs: Sign[]) {
         super();
     }
@@ -217,9 +217,6 @@ const selectionOutsideMarks = EditorState.transactionFilter.of((transaction) => 
 
     const { state } = transaction;
     const { main } = transaction.newSelection;
-
-    // a triple click selects whole lines, marks included
-    if (main.undirectional) return transaction;
 
     const canMoveAnchor = main.empty || transaction.isUserEvent('select.pointer');
     const anchor = canMoveAnchor ? skipMark(state, main.anchor) : main.anchor;

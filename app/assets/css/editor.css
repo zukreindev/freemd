@@ -360,6 +360,16 @@
         vertical-align: 0;
     }
 
+    /* out of the flow, so the line stays as tall as with one letter */
+    .fm-hint::after {
+        content: attr(data-hint) / '';
+        position: absolute;
+        top: var(--space-above);
+        left: 0;
+        color: var(--mute);
+        pointer-events: none;
+    }
+
     /* 44 px to click, the box in its middle keeps the place of the other marks */
     .fm-task {
         display: block;

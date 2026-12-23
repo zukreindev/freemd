@@ -23,7 +23,7 @@ const KINDS: Record<string, BlockKind> = {
     Table: 'table',
     Frontmatter: 'frontmatter',
 };
-const VERBATIM_KINDS: BlockKind[] = ['code', 'table', 'frontmatter', 'raw'];
+export const VERBATIM_KINDS: BlockKind[] = ['code', 'table', 'frontmatter', 'raw'];
 
 export type BlockKind =
     | 'heading'
