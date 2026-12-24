@@ -13,6 +13,7 @@ import {
     lineHeight,
     lineText,
     loadFonts,
+    measured,
     openEditor,
     placeCursor,
     placeCursorAtTextStart,
@@ -123,6 +124,7 @@ test('kod bloğu tek parça kayar ve imleci izler', async () => {
 
     placeCursorAtTextStart(3);
     await press('End');
+    await measured();
 
     const shifts = lefts().map((value, index) => value - before[index]!);
 
@@ -130,9 +132,11 @@ test('kod bloğu tek parça kayar ve imleci izler', async () => {
     expect(new Set(shifts).size).toBe(1);
     expect(caretIsVisible()).toBe(true);
     await userEvent.keyboard('yz');
+    await measured();
     expect(lefts()[0]! - before[0]!).toBeLessThan(shifts[0]!);
     expect(caretIsVisible()).toBe(true);
     await press('Home');
+    await measured();
     expect(lefts()).toEqual(before);
     expect(caretIsVisible()).toBe(true);
     expect(view.scrollDOM.scrollWidth).toBe(view.scrollDOM.clientWidth);

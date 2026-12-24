@@ -8,6 +8,7 @@
 
     .cm-scroller {
         overflow: hidden auto;
+        scrollbar-gutter: stable;
         font: inherit;
         scrollbar-width: thin;
         scrollbar-color: var(--line) transparent;

@@ -50,7 +50,7 @@ type InlineSource = {
 
 const holdPointer = StateEffect.define<boolean>();
 
-const isPointerHeld = StateField.define<boolean>({
+export const isPointerHeld = StateField.define<boolean>({
     create: () => false,
     update: (isHeld, { effects }) =>
         effects.find((effect) => effect.is(holdPointer))?.value ?? isHeld,

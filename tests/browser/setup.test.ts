@@ -4,9 +4,10 @@ import { afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest';
 import { cdp, userEvent } from 'vitest/browser';
 import { createEditor } from '~/editor/setup';
 import type { EditorHandle } from '~/editor/setup';
-import { compose, loadFonts, press } from './editor';
+import { compose, loadFonts, measured, press } from './editor';
 
 const STATS_DELAY_MS = 150;
+const FADE_HEIGHT = 28;
 const WARM_UP_COUNT = 10;
 const MARKED = '**uzun** **metin** *içinde* `birkaç` kelime ve sonu';
 
@@ -63,6 +64,24 @@ const clickTimes = async (point: readonly [number, number], count: number) => {
         await mouse('mouseReleased', point, i);
         await new Promise(requestAnimationFrame);
     }
+};
+
+const caretGap = async () => {
+    await measured(view);
+
+    const { bottom } = view.scrollDOM.getBoundingClientRect();
+
+    return bottom - view.coordsAtPos(view.state.selection.main.head)!.bottom;
+};
+
+const styleOf = (letter: string) => {
+    const walker = document.createTreeWalker(view.contentDOM, NodeFilter.SHOW_TEXT);
+
+    while (!walker.nextNode()!.nodeValue!.includes(letter));
+
+    const { fontStyle, fontWeight } = getComputedStyle(walker.currentNode.parentElement!);
+
+    return [Number(fontWeight) > 600 && 'kalın', fontStyle === 'italic' && 'eğik'].filter(Boolean);
 };
 
 const mixedDocument = (size: number) => {
@@ -246,6 +265,146 @@ test('başlığa gidince satır üst üçte birdedir ve imleç metnin başındad
     expect(offset).toBeLessThan(height / 3);
 });
 
+test('alçak bölmede de başlık üst üçte birdedir', async () => {
+    const doc = `${'metin\n\n'.repeat(200)}## Hedef\n\n${'metin\n\n'.repeat(200)}`;
+
+    parent.style.height = '300px';
+    editor.show('a', doc);
+    await measured(view);
+    editor.goTo(doc.indexOf('##'));
+    await measured(view);
+
+    const { top } = view.scrollDOM.getBoundingClientRect();
+    const offset = view.coordsAtPos(view.state.selection.main.head)!.top - top;
+
+    expect(offset).toBeGreaterThan(20);
+    expect(offset).toBeLessThan(100);
+});
+
+test('imleç alttaki solmanın içinde kalmaz', async () => {
+    const doc = 'metin\n\n'.repeat(100);
+
+    show('a', doc);
+    view.dispatch({ selection: { anchor: doc.length }, scrollIntoView: true });
+
+    for (const key of [
+        'a',
+        '{Enter}',
+        'b',
+        '{Enter}',
+        '{Enter}',
+        '- c',
+        '{Enter}',
+        '{Backspace}',
+    ]) {
+        await type(key);
+        expect(await caretGap()).toBeGreaterThanOrEqual(FADE_HEIGHT);
+    }
+
+    await userEvent.keyboard('{Control>}{Home}{/Control}');
+    await measured(view);
+    expect(view.scrollDOM.scrollTop).toBe(0);
+    undo(view);
+    expect(await caretGap()).toBeGreaterThanOrEqual(FADE_HEIGHT);
+    expect(view.scrollDOM.scrollTop).toBeGreaterThan(1000);
+});
+
+test('aşağı ok her satırda imleci solmanın üstünde tutar', async () => {
+    show('a', mixedDocument(3000));
+
+    for (let i = 0; i < 60; i++) {
+        await press('ArrowDown');
+        expect(await caretGap()).toBeGreaterThanOrEqual(FADE_HEIGHT);
+    }
+
+    expect(view.scrollDOM.scrollTop).toBeGreaterThan(500);
+});
+
+test('Ctrl+Home ilk satırı üstündeki boşlukla gösterir', async () => {
+    for (const start of [
+        '# Baş',
+        '## Baş',
+        'Baş\n===',
+        '> söz',
+        '- a',
+        '```\na\n```',
+        '---\nx: 1\n---',
+        '| a |\n| - |',
+    ]) {
+        show(start, `${start}\n\n${'metin\n\n'.repeat(100)}`);
+        await userEvent.keyboard('{Control>}{End}{/Control}');
+        await measured(view);
+        expect(view.scrollDOM.scrollTop).toBeGreaterThan(1000);
+        await userEvent.keyboard('{Control>}{Home}{/Control}');
+        await measured(view);
+        expect(view.scrollDOM.scrollTop).toBe(0);
+    }
+});
+
+test('kenara yakın basılı tutmak metni kaydırmaz', async () => {
+    show('a', 'metin\n\n'.repeat(100));
+    view.dispatch({ effects: EditorView.scrollIntoView(400, { y: 'center' }) });
+    await measured(view);
+
+    const { scrollTop } = view.scrollDOM;
+    const { left, top, bottom } = view.contentDOM.getBoundingClientRect();
+    const pane = view.scrollDOM.getBoundingClientRect();
+    const x = left + 80;
+
+    expect(top).toBeLessThan(pane.top);
+    expect(bottom).toBeGreaterThan(pane.bottom);
+
+    for (const y of [pane.top + 15, pane.bottom - 15]) {
+        await mouse('mousePressed', [x, y], 1);
+        await mouse('mouseMoved', [x + 3, y], 1);
+        await wait(200);
+        await mouse('mouseReleased', [x + 3, y], 1);
+        expect(view.scrollDOM.scrollTop).toBe(scrollTop);
+    }
+});
+
+test('üst kenara yakın tıklayıp yazmak metni kaydırmaz', async () => {
+    show('a', 'metin\n\n'.repeat(100));
+    view.dispatch({ effects: EditorView.scrollIntoView(400, { y: 'center' }) });
+    await measured(view);
+
+    const { scrollTop } = view.scrollDOM;
+    const pane = view.scrollDOM.getBoundingClientRect();
+
+    await clickTimes([view.contentDOM.getBoundingClientRect().left + 80, pane.top + 35], 1);
+    await type('a');
+    await measured(view);
+    expect(view.scrollDOM.scrollTop).toBe(scrollTop);
+});
+
+test('kaydırma çubuğu çıkınca metin yana oynamaz', async () => {
+    show('a', '# Baş');
+
+    const { scrollDOM } = view;
+    const lineLeft = () => line().getBoundingClientRect().left;
+    const before = lineLeft();
+
+    expect(scrollDOM.scrollHeight).toBe(scrollDOM.clientHeight);
+    editor.show('a', `# Baş\n\n${'metin\n\n'.repeat(100)}`);
+    await measured(view);
+    expect(scrollDOM.scrollHeight).toBeGreaterThan(scrollDOM.clientHeight);
+    expect(scrollDOM.offsetWidth).toBeGreaterThan(scrollDOM.clientWidth);
+    expect(lineLeft()).toBe(before);
+});
+
+test('400 px genişlikte hiçbir şey yana taşmaz', async () => {
+    parent.style.width = '400px';
+    show('a', `${mixedDocument(2000)}\n\n\`\`\`\n${'x'.repeat(200)}\n\`\`\`\n\n${'y'.repeat(200)}`);
+
+    for (const place of [0, text().length]) {
+        view.dispatch({ selection: { anchor: place }, scrollIntoView: true });
+        await measured(view);
+        expect(view.scrollDOM.offsetWidth).toBe(400);
+        expect(view.scrollDOM.scrollWidth).toBe(view.scrollDOM.clientWidth);
+        expect(parent.scrollWidth).toBe(400);
+    }
+});
+
 test('editörün adı vardır, yazım denetimi ve düzeltme kapalıdır', () => {
     show('a', '');
 
@@ -417,6 +576,55 @@ test('Ctrl+B yalnızca metni değiştirir, sayfanın kendi kalın yazısı çal�
     await userEvent.keyboard('{Control>}b{/Control}{Control>}i{/Control}');
     expect(text()).toBe('```\nbir\n```');
     expect(view.contentDOM.querySelector('b, i')).toBeNull();
+});
+
+test('Ctrl+B ve Ctrl+I yazarken biçimi açar ve bitirir', async () => {
+    const [bold, italic] = ['{Control>}b{/Control}', '{Control>}i{/Control}'];
+
+    show('a', 'x ');
+    await press('End');
+    await type(`${bold}kelime${bold} devam`);
+    expect(text()).toBe('x **kelime** devam');
+    show('b', 'x ');
+    await press('End');
+    await type(`${bold}${italic}A${italic} B${bold} C`);
+    expect(text()).toBe('x ***A* B** C');
+    expect(['A', 'B', 'C'].map(styleOf)).toEqual([['kalın', 'eğik'], ['kalın'], []]);
+    show('c', 'x ');
+    await press('End');
+    await type(`${bold}${italic}A${bold} B${italic} C`);
+    expect(text()).toBe('x ***A** B* C');
+    expect(['A', 'B', 'C'].map(styleOf)).toEqual([['kalın', 'eğik'], ['eğik'], []]);
+    show('d', 'x ');
+    await press('End');
+    await type(`${bold}A ${bold}B`);
+    expect(text()).toBe('x **A** B');
+});
+
+test('gizli işaretlerin arkasındaki imlecin yazdığı harf düzdür', async () => {
+    const doc = 'ilk\n\nson ***kelime***';
+
+    show('a', doc);
+    await userEvent.keyboard('{Control>}{End}{/Control}');
+    await type('X');
+    expect(text()).toBe(`${doc}X`);
+    expect(styleOf('X')).toEqual([]);
+    show('b', doc);
+    await userEvent.keyboard('{Control>}{End}b{/Control}');
+    await type('X');
+    expect(text()).toBe('ilk\n\nson ***kelime*X**');
+    expect(styleOf('X')).toEqual(['kalın']);
+});
+
+test('kodda Shift+Tab odağı editörde tutar', async () => {
+    show('a', '```\n    a\n```');
+    view.dispatch({ selection: { anchor: 9 } });
+    await userEvent.tab({ shift: true });
+    expect(text()).toBe('```\na\n```');
+    await userEvent.tab({ shift: true });
+    expect(view.hasFocus).toBe(true);
+    await type('b');
+    expect(text()).toBe('```\nab\n```');
 });
 
 test('liste ve kod dışında Tab odağı editörden çıkarır', async () => {

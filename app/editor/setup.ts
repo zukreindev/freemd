@@ -4,7 +4,7 @@ import { Annotation, EditorState, StateEffect, StateField } from '@codemirror/st
 import type { Extension, Text } from '@codemirror/state';
 import { Decoration, EditorView, keymap } from '@codemirror/view';
 import { markdownLanguage } from './blocks';
-import { inlineMarks, links } from './inline';
+import { inlineMarks, isPointerHeld, links } from './inline';
 import { CODE_INDENT, editingKeymap } from './keymap';
 import { hangingMarks, MarkWidget } from './marks';
 import { readStats } from './stats';
@@ -16,6 +16,10 @@ const EDITOR_NAME = 'Belge';
 const STATS_INTERVAL_MS = 150;
 // a sixth down is the middle of the upper third
 const GO_TO_POSITION = 1 / 6;
+// covers the padding of the document and the space above any first block
+const FIRST_LINE_MARGIN = 72;
+// covers the fade at the bottom
+const BOTTOM_MARGIN = 44;
 
 const HEADING_MARK = '#';
 const ADDED_MARK = { from: 0, insert: `${HEADING_MARK} ` };
@@ -109,6 +113,15 @@ const headingFirst: Extension = [
     }),
 ];
 
+const cursorMargins = EditorView.scrollMargins.of(({ state }) => {
+    // so far from the edge a drag would already scroll
+    if (state.field(isPointerHeld)) return null;
+
+    const isInFirstLine = state.selection.main.head <= state.doc.line(1).to;
+
+    return { top: isInFirstLine ? FIRST_LINE_MARGIN : 0, bottom: BOTTOM_MARGIN };
+});
+
 const findChange = (before: string, after: string) => {
     const shorter = Math.min(before.length, after.length);
     let start = 0;
@@ -137,6 +150,7 @@ export const editorExtensions: Extension = [
     tables,
     taskBoxes,
     headingFirst,
+    cursorMargins,
 ];
 
 export const createEditor = (parent: HTMLElement, events: EditorEvents): EditorHandle => {

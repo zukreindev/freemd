@@ -1,4 +1,4 @@
-import { indentMore, insertNewlineKeepIndent } from '@codemirror/commands';
+import { insertNewlineKeepIndent } from '@codemirror/commands';
 import { countColumn } from '@codemirror/state';
 import type { ChangeSpec, EditorState, Line, StateCommand } from '@codemirror/state';
 import type { KeyBinding } from '@codemirror/view';
@@ -12,6 +12,7 @@ const TAB_SIZE = 4;
 const MAX_MARK_SPACE = 4;
 
 const LEVEL_KINDS: BlockKind[] = ['bullet', 'ordered', 'task', 'quote'];
+const CODE_NODES = ['FencedCode', 'CodeBlock'];
 const LITERAL_NODES = ['InlineCode', 'URL'];
 const STYLE_MARKS = /^[*_~]*$/;
 const LIST_SIGN = /^(?:[-+*]|\d+[.)])\s*(?:\[[ xX]\]\s+)?/;
@@ -446,13 +447,6 @@ const removeMark: StateCommand = ({ state, dispatch }) => {
     return true;
 };
 
-const isCode = (state: EditorState, { kind, from }: Block) => {
-    const { text } = state.doc.lineAt(from);
-    const { name, parent } = parsedTree(state, from).resolveInner(from + text.search(TEXT), 1);
-
-    return kind === 'code' || (name === 'CodeMark' && parent!.name === 'FencedCode');
-};
-
 // neighbors in one list move as a group, children move along with their item
 const readSelectedItems = (state: EditorState, blocks: Block[]) => {
     const items = new Map<number, SyntaxNode>();
@@ -518,22 +512,49 @@ const moveItems =
         return groups.length > 0;
     };
 
-const indentCode: StateCommand = (target) => {
-    const { state, dispatch } = target;
-    const blocks = readBlocks(state, state.selection.main);
+const codeAt = (state: EditorState, { from }: Block) => {
+    const { to } = state.doc.lineAt(from);
+    let node: SyntaxNode | null = parsedTree(state, to).resolveInner(to, -1);
 
-    if (blocks.length !== 1 || !isCode(state, blocks[0]!)) return false;
-    if (!state.selection.main.empty) return indentMore(target);
+    while (node && !CODE_NODES.includes(node.name)) node = node.parent;
 
-    dispatch(
-        state.update(state.replaceSelection(CODE_INDENT), {
-            scrollIntoView: true,
-            userEvent: 'input',
-        }),
-    );
-
-    return true;
+    return node;
 };
+
+const indentCode =
+    (isDeeper: boolean): StateCommand =>
+    ({ state, dispatch }) => {
+        const { main } = state.selection;
+        const blocks = readBlocks(state, main);
+        const code = blocks.length === 1 && codeAt(state, blocks[0]!);
+        const input = { scrollIntoView: true, userEvent: 'input' };
+
+        if (!code) return false;
+
+        if (isDeeper && main.empty) {
+            dispatch(state.update(state.replaceSelection(CODE_INDENT), input));
+
+            return true;
+        }
+
+        const levels = levelsAround(code);
+        const quoteCount = countQuotes(levels);
+        // further to the left the line would leave the item around the code
+        const minColumn = levels.length ? contentColumnOf(state, levels.at(-1)!) : 0;
+        const lines = linesOf(state, main).filter(({ from }) => main.empty || from < main.to);
+        const changes = lines.map((line) => {
+            const column = countColumn(line.text, TAB_SIZE, line.text.search(TEXT));
+            const amount = isDeeper
+                ? TAB_SIZE
+                : -Math.min(TAB_SIZE, Math.max(0, column - minColumn));
+
+            return shiftLine(line, quoteCount, amount);
+        });
+
+        dispatch(state.update({ changes, ...input }));
+
+        return true;
+    };
 
 // what is selected of a block's text, without marks and spaces around it
 const selectedText = (state: EditorState, { from, to, marks }: Block, selected: Span) => {
@@ -598,6 +619,74 @@ const readStyle = (state: EditorState, { name, mark }: Style, { from, to }: Span
     };
 };
 
+const closingMarkAt = (state: EditorState, position: number) => {
+    const node = parsedTree(state, position + 1).resolveInner(position, 1);
+
+    return node.name === 'EmphasisMark' && !node.nextSibling ? node : null;
+};
+
+// where the cursor gets to by stepping over the closing mark next to it
+const stepOverMark = (state: EditorState, head: number, { name, mark }: Style) => {
+    const { length } = mark;
+    const own = [head, head - 1]
+        .map((position) => closingMarkAt(state, position))
+        .find((node) => node?.parent!.name === name);
+
+    for (const sign of ['*', '_']) {
+        const isSign = (position: number) =>
+            state.sliceDoc(position, position + 1) === sign && closingMarkAt(state, position);
+        let start = head;
+        let end = head;
+
+        while (isSign(start - 1)) start--;
+        while (isSign(end)) end++;
+
+        if (start === end) continue;
+
+        const inner = closingMarkAt(state, start)!.parent!;
+        const outer = closingMarkAt(state, end - 1)!.parent!;
+
+        // marks that open together, like `***`, can close in either order, so there only the count
+        // of stars on each side matters. all others close in one order
+        if (outer.from + end - start !== inner.firstChild!.to) {
+            if (!own) continue;
+
+            start = own.from;
+            end = own.to;
+        }
+
+        const hasStyle = length === 1 ? (end - start) % 2 === 1 : end - start >= length;
+        const isOpen = length === 1 ? (end - head) % 2 === 1 : end - head >= length;
+
+        if (hasStyle && isOpen) return head + length;
+        if (hasStyle && head - start >= length) return head - length;
+    }
+
+    return null;
+};
+
+const leaveStyle = (state: EditorState, style: Style) => {
+    const { head } = state.selection.main;
+    const before = state.sliceDoc(state.doc.lineAt(head).from, head);
+    const spaces = before.slice(before.trimEnd().length);
+    const textTo = head - spaces.length;
+    // a mark behind a space closes nothing, so the space moves to the other side of it
+    const { state: closed } = state.update({ changes: { from: textTo, to: head } });
+    const target = stepOverMark(closed, textTo, style);
+
+    if (target === null || (spaces && target < textTo)) return null;
+
+    const cursor = target + spaces.length;
+
+    return {
+        changes: [
+            { from: textTo, to: head },
+            { from: cursor, insert: spaces },
+        ],
+        selection: { anchor: cursor },
+    };
+};
+
 const toggleStyle =
     (style: Style): StateCommand =>
     ({ state, dispatch }) => {
@@ -610,6 +699,13 @@ const toggleStyle =
             .map((block) => readStyle(state, style, selectedText(state, block, word ?? main)))
             .filter(({ from, to, isLiteral }) => !isLiteral && (main.empty || from < to));
         const isOn = parts.length > 0 && parts.every((part) => part.isOn);
+        const step = main.empty && parts.length ? leaveStyle(state, style) : null;
+
+        if (step) {
+            dispatch(state.update(step, { scrollIntoView: true, userEvent: 'input' }));
+
+            return true;
+        }
 
         if (main.empty && !word && !isOn) {
             if (blocks.length && !parts.length) return true;
@@ -662,7 +758,7 @@ export const editingKeymap: KeyBinding[] = [
     { key: 'Enter', run: breakLine(splitBlock), shift: breakLine(breakSoftly) },
     { key: 'Backspace', run: removeMark, shift: removeMark },
     { key: 'Mod-Backspace', run: removeMark },
-    { key: 'Tab', run: indentCode },
+    { key: 'Tab', run: indentCode(true), shift: indentCode(false) },
     { key: 'Tab', run: moveItems(true), shift: moveItems(false) },
     { key: 'Mod-b', run: toggleStyle({ name: 'StrongEmphasis', mark: '**' }) },
     { key: 'Mod-i', run: toggleStyle({ name: 'Emphasis', mark: '*' }) },

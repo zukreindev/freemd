@@ -15,7 +15,12 @@ export default defineConfig({
                         enabled: true,
                         headless: true,
                         screenshotFailures: false,
-                        provider: playwright({ launchOptions: { channel: 'msedge' } }),
+                        provider: playwright({
+                            launchOptions: {
+                                channel: 'msedge',
+                                ignoreDefaultArgs: ['--hide-scrollbars'],
+                            },
+                        }),
                         instances: [{ browser: 'chromium' }],
                         viewport: { width: 1200, height: 820 },
                     },

@@ -10,6 +10,9 @@ import '~/assets/css/editor.css';
 
 export const SAMPLE = '# Bir\n\nmetin\n\n- iki\n  - üç\n\n> dört\n> beş\n\n- [ ] altı';
 
+// the page of the app never scrolls, only the editor does
+document.documentElement.style.scrollbarWidth = 'none';
+
 const SOURCE_MARK = /^(?:\s|>|#+ |[-*+] (?:\[.\] )?|\d+[.)] )*/;
 
 // eslint-disable-next-line import/no-mutable-exports -- every test opens a new editor
@@ -96,6 +99,12 @@ export const selectLine = (line: number) => {
 
     select(from, to);
 };
+
+// the editor scrolls to the cursor in the next animation frame
+export const measured = (editor = view) =>
+    new Promise<void>((resolve) => {
+        editor.requestMeasure({ read: () => {}, write: () => resolve() });
+    });
 
 export const press = (key: string) => userEvent.keyboard(`{${key}}`);
 

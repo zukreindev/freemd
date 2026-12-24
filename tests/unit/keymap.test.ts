@@ -237,6 +237,34 @@ test.each([
     ['- x\n\n  ```\n  a|\n  ```', 'Tab', '- x\n\n  ```\n  a    |\n  ```'],
 ])('%j + %s', (before, key, after) => expect(run(before, key)).toBe(after));
 
+test.each([
+    ['```\n    a|\n```', 'Shift-Tab', '```\na|\n```'],
+    ['```\n  a|\n```', 'Shift-Tab', '```\na|\n```'],
+    ['```\n      a|\n```', 'Shift-Tab', '```\n  a|\n```'],
+    ['```\n\ta|\n```', 'Shift-Tab', '```\na|\n```'],
+    ['```\na|\n```', 'Shift-Tab', '```\na|\n```'],
+    ['```|\na\n```', 'Shift-Tab', '```|\na\n```'],
+    ['    a\n      b|', 'Shift-Tab', '    a\n  b|'],
+    ['- x\n\n  ```\n      a|\n  ```', 'Shift-Tab', '- x\n\n  ```\n  a|\n  ```'],
+    ['- x\n\n  ```\n  a|\n  ```', 'Shift-Tab', '- x\n\n  ```\n  a|\n  ```'],
+    ['- x\n  - ```\n        a|\n    ```', 'Shift-Tab', '- x\n  - ```\n    a|\n    ```'],
+    ['- x\n- ```\n  a|\n  ```', 'Tab', '- x\n- ```\n  a    |\n  ```'],
+    ['> ```\n>     a|\n> ```', 'Shift-Tab', '> ```\n> a|\n> ```'],
+])('kodda %j + %s', (before, key, after) => {
+    const target = openTarget(before.replace('|', ''), before.indexOf('|'));
+
+    expect(pressKey(target, key)).toBe(true);
+    expect(run(before, key)).toBe(after);
+});
+
+test('kodda seçili satırların hepsi kayar', () => {
+    expect(runSelect('```\n    [a\n\n      b\n]c\n```', 'Shift-Tab')).toBe(
+        '```\n[a\n\n  b\n]c\n```',
+    );
+    expect(runSelect('```\n[a\n  b]\n```', 'Tab')).toBe('```\n    [a\n      b]\n```');
+    expect(runSelect('> ```\n> [a\n> b]\n> ```', 'Tab')).toBe('> ```\n>     [a\n>     b]\n> ```');
+});
+
 test('Tab ve Shift+Tab birbirini geri alır', () => {
     const before = '- a\n1. b|\n   - c\n\n     d';
 
@@ -297,10 +325,57 @@ test.each([
     ['a |', 'Mod-b Mod-i Mod-b', 'a *|*'],
     ['a |', 'Mod-b Mod-b', 'a |'],
     ['|', 'Mod-i Mod-i', '|'],
-    ['**a**|', 'Mod-b', 'a|'],
+    ['**bir ik|i**', 'Mod-b', 'bir ik|i'],
+    ['**|a**', 'Mod-b', '|a'],
     ['```\na|\n```', 'Mod-b', '```\na|\n```'],
     ['`a|`', 'Mod-i', '`a|`'],
 ])('%j seçimsiz %s ile %j olur', (before, keys, after) => expect(run(before, keys)).toBe(after));
+
+test.each([
+    ['**a|**', 'Mod-b', '**a**|'],
+    ['**a**|', 'Mod-b', '**a|**'],
+    ['**a**|b', 'Mod-b', '**a|**b'],
+    ['*a|*', 'Mod-i', '*a*|'],
+    ['*a*|', 'Mod-i', '*a|*'],
+    ['_a|_', 'Mod-i', '_a_|'],
+    ['__a__|', 'Mod-b', '__a|__'],
+    ['# [**a|**](b)', 'Mod-b', '# [**a**|](b)'],
+    ['***a|***', 'Mod-b', '***a**|*'],
+    ['***a|***', 'Mod-i', '***a*|**'],
+    ['***a|***', 'Mod-b Mod-i', '***a***|'],
+    ['***a|***', 'Mod-i Mod-b', '***a***|'],
+    ['***a|***', 'Mod-b Mod-b', '***a|***'],
+    ['***a|***', 'Mod-i Mod-i', '***a|***'],
+    ['***a***|', 'Mod-b', '***a*|**'],
+    ['***a***|', 'Mod-i', '***a**|*'],
+    ['**_a|_**', 'Mod-i Mod-b', '**_a_**|'],
+    ['*a|***b**', 'Mod-i', '*a*|**b**'],
+    ['*a **b|***', 'Mod-b', '*a **b**|*'],
+    ['*a **b**|*', 'Mod-b', '*a **b|***'],
+    ['*a **b**|*', 'Mod-i', '*a **b***|'],
+    ['*a **b***|', 'Mod-i', '*a **b**|*'],
+    ['**a *b|***', 'Mod-i', '**a *b*|**'],
+    ['**a *b*|**', 'Mod-b', '**a *b***|'],
+])('kapanan işarette %j %s ile yalnızca imleci taşır: %j', (before, keys, after) =>
+    expect(run(before, keys)).toBe(after),
+);
+
+test.each([
+    ['*a **b|***', 'Mod-i', 'a **b|**'],
+    ['**a *b|***', 'Mod-b', 'a *b|*'],
+])('önünde başka işaret kapanan biçim %j %s ile kalkar: %j', (before, key, after) =>
+    expect(run(before, key)).toBe(after),
+);
+
+test('kapanan işaretin önündeki boşluk işaretin arkasına geçer', () => {
+    expect(run('**a |**', 'Mod-b')).toBe('**a** |');
+    expect(run('***a |***', 'Mod-i')).toBe('***a* |**');
+    expect(run('a |** b', 'Mod-b')).toBe('a **|**** b');
+});
+
+test('kod bloğunun içindeki yıldızlar işaret sayılmaz', () => {
+    expect(run('```md\n**a|**\n```', 'Mod-b')).toBe('```md\n**a|**\n```');
+});
 
 test('tabloda Ctrl+B bir şey yapmaz', () => {
     expect(run('| a‸ |\n| - |', 'Mod-b', '‸')).toBe('| a‸ |\n| - |');
