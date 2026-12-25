@@ -1,0 +1,151 @@
+use std::path::Path;
+use std::sync::Mutex;
+
+use serde::{Deserialize, Serialize};
+use tauri::{State, WebviewWindow};
+use tauri_plugin_dialog::{DialogExt, FilePath};
+
+use crate::access::{Access, check_link};
+use crate::error::AppError;
+use crate::files::{self, Eol, FileDoc};
+
+const MARKDOWN: (&str, &[&str]) = ("Markdown", &["md", "markdown"]);
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Folder {
+    path: String,
+    name: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum SaveKind {
+    Md,
+    Pdf,
+    Html,
+}
+
+impl SaveKind {
+    fn filter(&self) -> (&str, &[&str]) {
+        match self {
+            Self::Md => MARKDOWN,
+            Self::Pdf => ("PDF", &["pdf"]),
+            Self::Html => ("HTML", &["html"]),
+        }
+    }
+}
+
+#[tauri::command(async)]
+pub fn pick_file(
+    window: WebviewWindow,
+    access: State<'_, Mutex<Access>>,
+) -> Result<Option<FileDoc>, AppError> {
+    let (name, extensions) = MARKDOWN;
+    let picked = window
+        .dialog()
+        .file()
+        .set_parent(&window)
+        .add_filter(name, extensions)
+        .blocking_pick_file();
+    let Some(picked) = picked.as_ref().and_then(FilePath::as_path) else {
+        return Ok(None);
+    };
+    let path = access.lock()?.allow_file(picked)?;
+
+    files::read(&path).map(Some)
+}
+
+#[tauri::command(async)]
+pub fn pick_folder(
+    window: WebviewWindow,
+    access: State<'_, Mutex<Access>>,
+) -> Result<Option<Folder>, AppError> {
+    let picked = window
+        .dialog()
+        .file()
+        .set_parent(&window)
+        .blocking_pick_folder();
+    let Some(picked) = picked.as_ref().and_then(FilePath::as_path) else {
+        return Ok(None);
+    };
+    let path = access.lock()?.allow_folder(picked)?;
+
+    Ok(Some(Folder {
+        path: path.display().to_string(),
+        name: files::name_of(&path),
+    }))
+}
+
+#[tauri::command(async)]
+pub fn pick_save_path(
+    window: WebviewWindow,
+    access: State<'_, Mutex<Access>>,
+    suggested: String,
+    folder: Option<String>,
+    kind: SaveKind,
+) -> Result<Option<String>, AppError> {
+    let (name, extensions) = kind.filter();
+    let mut dialog = window
+        .dialog()
+        .file()
+        .set_parent(&window)
+        .set_file_name(suggested)
+        .add_filter(name, extensions);
+    if let Some(folder) = folder {
+        dialog = dialog.set_directory(folder);
+    }
+
+    let picked = dialog.blocking_save_file();
+    let Some(picked) = picked.as_ref().and_then(FilePath::as_path) else {
+        return Ok(None);
+    };
+    let path = access.lock()?.allow_file(picked)?;
+
+    Ok(Some(path.display().to_string()))
+}
+
+#[tauri::command(async)]
+pub fn read_file(access: State<'_, Mutex<Access>>, path: String) -> Result<FileDoc, AppError> {
+    let path = access.lock()?.check(Path::new(&path))?;
+
+    files::read(&path)
+}
+
+#[tauri::command(async)]
+pub fn file_version(
+    access: State<'_, Mutex<Access>>,
+    path: String,
+) -> Result<Option<String>, AppError> {
+    let path = access.lock()?.check(Path::new(&path))?;
+
+    files::version(&path)
+}
+
+#[tauri::command(async)]
+pub fn save_file(
+    access: State<'_, Mutex<Access>>,
+    path: String,
+    text: String,
+    eol: Eol,
+    bom: bool,
+    expected: Option<String>,
+) -> Result<String, AppError> {
+    let path = access.lock()?.check(Path::new(&path))?;
+
+    files::save(&path, &text, eol, bom, expected.as_deref())
+}
+
+#[tauri::command(async)]
+pub fn open_link(url: String) -> Result<(), AppError> {
+    let url = check_link(&url)?;
+
+    Ok(tauri_plugin_opener::open_url(url, None::<&str>)?)
+}
+
+#[tauri::command(async)]
+pub fn reveal(access: State<'_, Mutex<Access>>, path: String) -> Result<(), AppError> {
+    let path = access.lock()?.check(Path::new(&path))?;
+
+    Ok(tauri_plugin_opener::reveal_item_in_dir(path)?)
+}

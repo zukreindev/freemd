@@ -8,8 +8,10 @@
         "postinstall": "nuxt prepare",
         "dev": "nuxt dev",
         "generate": "nuxt generate",
+        "tauri": "tauri",
         "test": "vitest run --project unit",
         "test:browser": "vitest run --project browser",
+        "test:rust": "nuxt generate && cargo test --manifest-path src-tauri/Cargo.toml",
         "typecheck": "nuxt typecheck",
         "lint": "eslint ."
     },
@@ -29,6 +31,7 @@
     },
     "devDependencies": {
         "@nuxt/eslint": "^1.17.0",
+        "@tauri-apps/cli": "^2.13.1",
         "@vitest/browser-playwright": "^5.1.2",
         "eslint": "^10.17.0",
         "playwright": "^1.66.1",
