@@ -135,8 +135,21 @@ describe('açılış', () => {
         });
 
         expect(fileButton().textContent).toContain('Adsız');
+        expect(sideBar()).toBeNull();
         await type('a');
         expect(editorText()).toBe('# a');
+    });
+
+    test('ilk açılışta kenar çubuğu kapalıdır, klasör seçince açılır', async () => {
+        const { backend } = await openShell({ files: { [NOTE]: 'a' } });
+
+        expect(sideBar()).toBeNull();
+
+        backend.pickFolder.mockResolvedValueOnce({ path: FOLDER, name: 'Notlar' });
+        await userEvent.click(button(/^Klasör aç Ctrl/));
+
+        await expect.poll(sideBar).not.toBeNull();
+        expect(treeItems().map(({ title }) => title)).toEqual(['Not.md']);
     });
 
     test('okunamayan son klasör uyarısız atlanır ve unutulur', async () => {
@@ -370,7 +383,7 @@ describe('kısayollar', () => {
 
     test('Ctrl+Shift+O klasörü kenar çubuğunda listeler', async () => {
         const disk = await openShell({
-            settings: { sidebarOpen: false, sidebarTab: 'outline' },
+            settings: { sidebarTab: 'outline' },
             files: { [NOTE]: 'a', [RECIPE]: 'b' },
         });
 
@@ -750,6 +763,7 @@ describe('kapatma', () => {
             ...SETTINGS,
             lastFile: NOTE,
             lastFolder: FOLDER,
+            sidebarOpen: true,
             window: WINDOW_BOX,
         });
     });

@@ -37,7 +37,7 @@ pub struct WindowBox {
     pub maximized: bool,
 }
 
-#[derive(Debug, Deserialize, PartialEq, Serialize)]
+#[derive(Debug, Default, Deserialize, PartialEq, Serialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Settings {
     pub theme: Theme,
@@ -48,21 +48,6 @@ pub struct Settings {
     pub window: Option<WindowBox>,
     pub export_pdf: PdfOptions,
     pub export_html: HtmlOptions,
-}
-
-impl Default for Settings {
-    fn default() -> Self {
-        Self {
-            theme: Theme::default(),
-            last_folder: None,
-            last_file: None,
-            sidebar_open: true,
-            sidebar_tab: Tab::default(),
-            window: None,
-            export_pdf: PdfOptions::default(),
-            export_html: HtmlOptions::default(),
-        }
-    }
 }
 
 impl Settings {
@@ -109,7 +94,7 @@ mod tests {
             "theme": "system",
             "lastFolder": null,
             "lastFile": null,
-            "sidebarOpen": true,
+            "sidebarOpen": false,
             "sidebarTab": "files",
             "window": null,
             "exportPdf": {
@@ -146,7 +131,7 @@ mod tests {
             "theme": "dark",
             "lastFolder": "C:\\Notlar",
             "lastFile": "C:\\Notlar\\Ekşi maya İĞÜ.md",
-            "sidebarOpen": false,
+            "sidebarOpen": true,
             "sidebarTab": "outline",
             "window": { "x": -8, "y": 4, "width": 900, "height": 700, "maximized": true },
             "exportPdf": {

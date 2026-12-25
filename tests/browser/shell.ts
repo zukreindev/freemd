@@ -51,7 +51,7 @@ export const openShell = async ({ settings, files = {}, prepare }: Start = {}) =
 export const openNote = (text = '# Bir\n\nmetin', start: Start = {}) =>
     openShell({
         ...start,
-        settings: { lastFile: NOTE, lastFolder: FOLDER, ...start.settings },
+        settings: { lastFile: NOTE, lastFolder: FOLDER, sidebarOpen: true, ...start.settings },
         files: { [NOTE]: text, [OTHER]: 'başka', [RECIPE]: '# Ekmek', ...start.files },
     });
 

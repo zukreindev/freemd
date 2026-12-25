@@ -17,7 +17,7 @@ export const SETTINGS: Settings = {
     theme: 'system',
     lastFolder: null,
     lastFile: null,
-    sidebarOpen: true,
+    sidebarOpen: false,
     sidebarTab: 'files',
     window: null,
     exportPdf: {

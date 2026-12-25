@@ -4,7 +4,7 @@ const createSettings = (): Settings => ({
     theme: 'system',
     lastFolder: null,
     lastFile: null,
-    sidebarOpen: true,
+    sidebarOpen: false,
     sidebarTab: 'files',
     window: null,
     exportPdf: {
