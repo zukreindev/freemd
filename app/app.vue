@@ -220,6 +220,7 @@ const openLaunched = async () => {
     cancelClose();
     if (screen.value === 'export') await closeExport();
     await documents.openAll(paths);
+    wake();
     handleOpened();
 };
 

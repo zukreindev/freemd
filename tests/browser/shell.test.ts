@@ -199,8 +199,10 @@ describe('FreeMD ile açma', () => {
         const disk = await openNote('metin', { files: FILES });
 
         await type('a');
+        await isQuiet();
         disk.launch(LAUNCHED);
         await expect.poll(editorText).toBe('# Verilen');
+        await isAwake();
         expect(isEditorFocused()).toBe(true);
         expect(dirtyDots(treeItem('Not.md'))).toBe(1);
 
