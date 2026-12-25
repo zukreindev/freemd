@@ -9,7 +9,7 @@ use sha2::{Digest, Sha256};
 use tempfile::{NamedTempFile, TempPath};
 use windows_sys::Win32::Storage::FileSystem::ReplaceFileW;
 
-use crate::error::AppError;
+use crate::error::{AppError, describe};
 
 const BOM: &[u8] = b"\xEF\xBB\xBF";
 const ERROR_UNABLE_TO_MOVE_REPLACEMENT_2: i32 = 1177;
@@ -68,8 +68,10 @@ pub fn save(
     let bytes = encode(text, eol, bom);
     let mut temp = temp_beside(path)?;
 
-    temp.write_all(&bytes).map_err(AppError::at(path))?;
-    temp.as_file().sync_all().map_err(AppError::at(path))?;
+    // the errors of the wrapper have no code
+    let file = temp.as_file_mut();
+    file.write_all(&bytes).map_err(AppError::at(path))?;
+    file.sync_all().map_err(AppError::at(path))?;
 
     if expected.is_some() && version(path)?.as_deref() != expected {
         return Err(AppError::ChangedOnDisk {
@@ -124,7 +126,11 @@ fn replace(path: &Path, temp: &Path) -> Result<(), Error> {
 fn put_back(backup: &Path, path: &Path, error: Error) -> Error {
     match fs::rename(backup, path) {
         Ok(()) => error,
-        Err(_) => Error::other(format!("{error} ({})", backup.display())),
+        Err(_) => Error::other(format!(
+            "{} Dosyanın önceki hali burada duruyor: {}",
+            describe(&error),
+            backup.display()
+        )),
     }
 }
 
@@ -448,7 +454,16 @@ mod tests {
 
         let failure = Error::from_raw_os_error(ERROR_UNABLE_TO_MOVE_REPLACEMENT_2);
         let error = put_back(&backup, &p, failure);
-        assert!(error.to_string().contains(".tmp.bak"));
+        assert_eq!(
+            error.to_string(),
+            format!(
+                "{} Dosyanın önceki hali burada duruyor: {}",
+                describe(&Error::from_raw_os_error(
+                    ERROR_UNABLE_TO_MOVE_REPLACEMENT_2
+                )),
+                backup.display()
+            )
+        );
         assert_eq!(fs::read(&backup).unwrap(), b"a\n");
         assert_eq!(names(&d), [".tmp.bak", "Not.md"]);
     }

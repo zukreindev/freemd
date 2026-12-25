@@ -15,7 +15,7 @@ use webview2_com::{
 use windows_core::{HSTRING, Interface};
 
 use super::{ExportOptions, PdfOptions, clamp, paper_mm};
-use crate::error::AppError;
+use crate::error::{AppError, describe};
 use crate::files;
 
 const MM_PER_INCH: f64 = 25.4;
@@ -60,7 +60,9 @@ fn write_document(html: &str) -> Result<TempPath, AppError> {
         .suffix(".html")
         .tempfile()
         .map_err(AppError::other)?;
-    file.write_all(html.as_bytes()).map_err(AppError::other)?;
+    file.as_file_mut()
+        .write_all(html.as_bytes())
+        .map_err(|error| AppError::other(describe(&error)))?;
 
     Ok(file.into_temp_path())
 }
@@ -130,14 +132,14 @@ async fn finish(steps: &mut Receiver<Step>) -> Step {
     steps
         .recv()
         .await
-        .unwrap_or_else(|| Err(AppError::other("the export window is gone")))
+        .unwrap_or_else(|| Err(AppError::other("Dışa aktarma penceresi kapandı.")))
 }
 
 // SAFETY for all three: with_webview runs them on the thread that owns these objects
 
 fn watch_crashes(webview: &PlatformWebview, done: Sender<Step>) -> windows_core::Result<()> {
     let on_failure = ProcessFailedEventHandler::create(Box::new(move |_, _| {
-        let _ = done.try_send(Err(AppError::other("the export window crashed")));
+        let _ = done.try_send(Err(AppError::other("Dışa aktarma penceresi çöktü.")));
         Ok(())
     }));
 
@@ -154,7 +156,7 @@ fn load_fonts(webview: &PlatformWebview, done: Sender<Step>) -> windows_core::Re
         CallDevToolsProtocolMethodCompletedHandler::create(Box::new(move |result, json| {
             let _ = done.try_send(match result {
                 Ok(()) if json.contains(FONTS_LOADED) => Ok(()),
-                Ok(()) => Err(AppError::other("the fonts of the page did not load")),
+                Ok(()) => Err(AppError::other("Yazı tipleri yüklenemedi.")),
                 Err(error) => Err(AppError::other(error)),
             });
             Ok(())
@@ -184,7 +186,7 @@ fn print_to_pdf(
     let on_printed = PrintToPdfCompletedHandler::create(Box::new(move |result, is_written| {
         let _ = done.try_send(match result {
             Ok(()) if is_written => Ok(()),
-            Ok(()) => Err(AppError::other("the PDF could not be written")),
+            Ok(()) => Err(AppError::other("PDF yazılamadı.")),
             Err(error) => Err(AppError::other(error)),
         });
         Ok(())
