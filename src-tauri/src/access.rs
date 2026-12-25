@@ -36,6 +36,11 @@ impl Access {
             .ok_or_else(|| not_allowed(p.display().to_string()))
     }
 
+    pub fn check_stored(&self, path: Option<String>) -> Result<Option<String>, AppError> {
+        path.map(|p| Ok(self.check(Path::new(&p))?.display().to_string()))
+            .transpose()
+    }
+
     fn covers(&self, path: &Path) -> bool {
         self.files.contains(path) || self.folders.iter().any(|folder| path.starts_with(folder))
     }

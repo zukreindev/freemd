@@ -1,3 +1,4 @@
+use std::fmt::Display;
 use std::io::{Error, ErrorKind};
 use std::path::Path;
 use std::sync::PoisonError;
@@ -31,20 +32,22 @@ impl AppError {
             },
         }
     }
-}
 
-impl<T> From<PoisonError<T>> for AppError {
-    fn from(error: PoisonError<T>) -> Self {
+    pub fn other(error: impl Display) -> Self {
         Self::Other {
             message: error.to_string(),
         }
     }
 }
 
+impl<T> From<PoisonError<T>> for AppError {
+    fn from(error: PoisonError<T>) -> Self {
+        Self::other(error)
+    }
+}
+
 impl From<tauri_plugin_opener::Error> for AppError {
     fn from(error: tauri_plugin_opener::Error) -> Self {
-        Self::Other {
-            message: error.to_string(),
-        }
+        Self::other(error)
     }
 }

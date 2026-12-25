@@ -1,4 +1,4 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
@@ -8,8 +8,16 @@ use tauri_plugin_dialog::{DialogExt, FilePath};
 use crate::access::{Access, check_link};
 use crate::error::AppError;
 use crate::files::{self, Eol, FileDoc};
+use crate::folder::{self, Entry};
+use crate::recovery::{self, RecoveryDoc};
+use crate::settings::{self, Settings};
 
-const MARKDOWN: (&str, &[&str]) = ("Markdown", &["md", "markdown"]);
+const MARKDOWN: (&str, &[&str]) = ("Markdown", &folder::EXTENSIONS);
+
+pub struct Dirs {
+    pub settings: PathBuf,
+    pub recovery: PathBuf,
+}
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -148,4 +156,52 @@ pub fn reveal(access: State<'_, Mutex<Access>>, path: String) -> Result<(), AppE
     let path = access.lock()?.check(Path::new(&path))?;
 
     Ok(tauri_plugin_opener::reveal_item_in_dir(path)?)
+}
+
+#[tauri::command(async)]
+pub fn list_folder(access: State<'_, Mutex<Access>>, path: String) -> Result<Vec<Entry>, AppError> {
+    let path = access.lock()?.check(Path::new(&path))?;
+
+    folder::list(&path)
+}
+
+#[tauri::command(async)]
+pub fn load_settings(dirs: State<'_, Dirs>) -> Settings {
+    settings::load(&dirs.settings)
+}
+
+#[tauri::command(async)]
+pub fn save_settings(
+    access: State<'_, Mutex<Access>>,
+    dirs: State<'_, Dirs>,
+    settings: Settings,
+) -> Result<(), AppError> {
+    // held until the file is in place, two replaces of one file disturb each other
+    let access = access.lock()?;
+    let settings = settings.checked(&access)?;
+
+    settings::store(&dirs.settings, &settings)
+}
+
+#[tauri::command(async)]
+pub fn recovery_write(
+    access: State<'_, Mutex<Access>>,
+    dirs: State<'_, Dirs>,
+    doc: RecoveryDoc,
+) -> Result<(), AppError> {
+    // held for the same reason as in save_settings
+    let access = access.lock()?;
+    let doc = doc.checked(&access)?;
+
+    recovery::write(&dirs.recovery, &doc)
+}
+
+#[tauri::command(async)]
+pub fn recovery_list(dirs: State<'_, Dirs>) -> Vec<RecoveryDoc> {
+    recovery::list_all(&dirs.recovery)
+}
+
+#[tauri::command(async)]
+pub fn recovery_remove(dirs: State<'_, Dirs>, id: String) -> Result<(), AppError> {
+    recovery::remove(&dirs.recovery, &id)
 }
