@@ -194,8 +194,8 @@ describe('açma', () => {
         ],
         [errorOf('notAllowed'), 'Bu dosya açılamadı. Dosya aç penceresinden seçerek yeniden dene.'],
         [
-            { kind: 'other', message: 'os error 1117' },
-            'Bu dosya açılamadı. Dosya aç penceresinden seçerek yeniden dene.',
+            { kind: 'other', message: 'Aygıt hatası. (1117)' },
+            'Bu dosya açılamadı. Dosya aç penceresinden seçerek yeniden dene. Aygıt hatası. (1117)',
         ],
     ])('açılamayan dosya belgeyi değiştirmez, nedenini söyler: %o', async (error, text) => {
         const { documents, backend, doc } = await openEdited();
@@ -353,8 +353,8 @@ describe('kaydetme', () => {
         [errorOf('denied'), NOT_WRITABLE],
         [errorOf('notFound'), 'Bu dosyanın klasörü bulunamadı. Farklı kaydedebilirsin.'],
         [
-            { kind: 'other', message: 'os error 112' },
-            'Bu dosya kaydedilemedi. Farklı kaydedebilirsin.',
+            { kind: 'other', message: 'Diskte yer yok. (112)' },
+            'Bu dosya kaydedilemedi. Farklı kaydedebilirsin. Diskte yer yok. (112)',
         ],
     ])('hatada metin durur ve ne yapılabileceği söylenir: %o', async (error, text) => {
         const { documents, backend, doc } = await openEdited();

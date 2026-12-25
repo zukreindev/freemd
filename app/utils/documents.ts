@@ -97,8 +97,13 @@ const createTurns = () => {
     };
 };
 
-export const errorTextOf = (error: unknown, texts: ErrorTexts) =>
-    texts[(error as AppError).kind] ?? texts.other;
+export const errorTextOf = (error: unknown, texts: ErrorTexts) => {
+    const appError = error as AppError;
+
+    if (appError.kind === 'other') return `${texts.other} ${appError.message}`;
+
+    return texts[appError.kind] ?? texts.other;
+};
 
 export const folderOf = (path: string | null) => path && path.slice(0, folderLengthOf(path));
 

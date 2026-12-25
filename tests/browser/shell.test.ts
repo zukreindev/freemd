@@ -1009,6 +1009,18 @@ describe('tema', () => {
 });
 
 describe('belgeler', () => {
+    test('yolu uzun olan hata dar pencereye sığar', async () => {
+        const { backend } = await openNote('metin', { settings: { sidebarOpen: false } });
+        const message = `C:\\${'UzunKlasörAdı\\'.repeat(12)}Not.md: Diskte yer yok. (112)`;
+
+        await page.viewport(400, 600);
+        backend.saveFile.mockRejectedValueOnce({ kind: 'other', message });
+        await type('a{Control>}s{/Control}');
+
+        await expect.poll(() => notice()?.textContent).toContain(message);
+        expect(notice()!.scrollWidth).toBe(notice()!.clientWidth);
+    });
+
     test('kelime sayısı alt satırdadır', async () => {
         await openNote('bir iki üç');
 

@@ -26,6 +26,7 @@ const { notice } = defineProps<{ notice: Notice }>();
 p {
     margin: 0;
     padding: 11px 12px;
+    overflow-wrap: anywhere;
     user-select: text;
 }
 
