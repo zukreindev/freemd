@@ -174,6 +174,8 @@ fn sides(margins: Margins, unit: &str) -> String {
 }
 
 fn body(text: &str) -> String {
+    // the parser ends a line at a lone `\r`, `lines` does not
+    let text = &text.replace("\r\n", "\n").replace('\r', "\n");
     let mut options = Options::default();
     options.extension.table = true;
     options.extension.tasklist = true;
@@ -513,6 +515,14 @@ mod tests {
         }
         assert_eq!(body("![a & b](c.png)"), "<p>![a &amp; b](c.png)</p>");
         assert!(body("> ![a\n> b](c.png)").contains("<p>![a<br />\nb](c.png)</p>"));
+    }
+
+    #[test]
+    fn lone_carriage_return_ends_a_line() {
+        assert_eq!(body("a\r![x](y.png)"), "<p>a<br />\n![x](y.png)</p>");
+        assert_eq!(body("a\rb\r\nc\r\rd"), body("a\nb\nc\n\nd"));
+        assert_eq!(body("---\rtitle: a\r---\rb"), "<p>b</p>");
+        assert_eq!(body("```\ra\rb\r```"), "<pre><code>a\nb\n</code></pre>");
     }
 
     #[test]
