@@ -17,6 +17,10 @@ use crate::settings::{self, Settings, WindowBox};
 
 const MARKDOWN: (&str, &[&str]) = ("Markdown", &folder::EXTENSIONS);
 
+// held until a file is in place, two replaces of one file disturb each other
+static SETTINGS_TURN: Mutex<()> = Mutex::new(());
+static RECOVERY_TURN: Mutex<()> = Mutex::new(());
+
 pub struct Dirs {
     pub settings: PathBuf,
     pub recovery: PathBuf,
@@ -50,7 +54,7 @@ impl SaveKind {
 #[tauri::command(async)]
 pub fn pick_file(
     window: WebviewWindow,
-    access: State<'_, Mutex<Access>>,
+    access: State<'_, Access>,
 ) -> Result<Option<FileDoc>, AppError> {
     let (name, extensions) = MARKDOWN;
     let picked = window
@@ -62,7 +66,7 @@ pub fn pick_file(
     let Some(picked) = picked.as_ref().and_then(FilePath::as_path) else {
         return Ok(None);
     };
-    let path = access.lock()?.allow_file(picked)?;
+    let path = access.allow_file(picked)?;
 
     files::read(&path).map(Some)
 }
@@ -70,7 +74,7 @@ pub fn pick_file(
 #[tauri::command(async)]
 pub fn pick_folder(
     window: WebviewWindow,
-    access: State<'_, Mutex<Access>>,
+    access: State<'_, Access>,
 ) -> Result<Option<Folder>, AppError> {
     let picked = window
         .dialog()
@@ -80,7 +84,7 @@ pub fn pick_folder(
     let Some(picked) = picked.as_ref().and_then(FilePath::as_path) else {
         return Ok(None);
     };
-    let path = access.lock()?.allow_folder(picked)?;
+    let path = access.allow_folder(picked)?;
 
     Ok(Some(Folder {
         path: path.display().to_string(),
@@ -91,7 +95,7 @@ pub fn pick_folder(
 #[tauri::command(async)]
 pub fn pick_save_path(
     window: WebviewWindow,
-    access: State<'_, Mutex<Access>>,
+    access: State<'_, Access>,
     suggested: String,
     folder: Option<String>,
     kind: SaveKind,
@@ -111,38 +115,35 @@ pub fn pick_save_path(
     let Some(picked) = picked.as_ref().and_then(FilePath::as_path) else {
         return Ok(None);
     };
-    let path = access.lock()?.allow_file(picked)?;
+    let path = access.allow_file(picked)?;
 
     Ok(Some(path.display().to_string()))
 }
 
 #[tauri::command(async)]
-pub fn read_file(access: State<'_, Mutex<Access>>, path: String) -> Result<FileDoc, AppError> {
-    let path = access.lock()?.check(Path::new(&path))?;
+pub fn read_file(access: State<'_, Access>, path: String) -> Result<FileDoc, AppError> {
+    let path = access.check(Path::new(&path))?;
 
     files::read(&path)
 }
 
 #[tauri::command(async)]
-pub fn file_version(
-    access: State<'_, Mutex<Access>>,
-    path: String,
-) -> Result<Option<String>, AppError> {
-    let path = access.lock()?.check(Path::new(&path))?;
+pub fn file_version(access: State<'_, Access>, path: String) -> Result<Option<String>, AppError> {
+    let path = access.check(Path::new(&path))?;
 
     files::version(&path)
 }
 
 #[tauri::command(async)]
 pub fn save_file(
-    access: State<'_, Mutex<Access>>,
+    access: State<'_, Access>,
     path: String,
     text: String,
     eol: Eol,
     bom: bool,
     expected: Option<String>,
 ) -> Result<String, AppError> {
-    let path = access.lock()?.check(Path::new(&path))?;
+    let path = access.check(Path::new(&path))?;
 
     files::save(&path, &text, eol, bom, expected.as_deref())
 }
@@ -155,15 +156,15 @@ pub fn open_link(url: String) -> Result<(), AppError> {
 }
 
 #[tauri::command(async)]
-pub fn reveal(access: State<'_, Mutex<Access>>, path: String) -> Result<(), AppError> {
-    let path = access.lock()?.check(Path::new(&path))?;
+pub fn reveal(access: State<'_, Access>, path: String) -> Result<(), AppError> {
+    let path = access.check(Path::new(&path))?;
 
     Ok(tauri_plugin_opener::reveal_item_in_dir(path)?)
 }
 
 #[tauri::command(async)]
-pub fn list_folder(access: State<'_, Mutex<Access>>, path: String) -> Result<Vec<Entry>, AppError> {
-    let path = access.lock()?.check(Path::new(&path))?;
+pub fn list_folder(access: State<'_, Access>, path: String) -> Result<Vec<Entry>, AppError> {
+    let path = access.check(Path::new(&path))?;
 
     folder::list(&path)
 }
@@ -175,12 +176,11 @@ pub fn load_settings(dirs: State<'_, Dirs>) -> Settings {
 
 #[tauri::command(async)]
 pub fn save_settings(
-    access: State<'_, Mutex<Access>>,
+    access: State<'_, Access>,
     dirs: State<'_, Dirs>,
     settings: Settings,
 ) -> Result<(), AppError> {
-    // held until the file is in place, two replaces of one file disturb each other
-    let access = access.lock()?;
+    let _turn = SETTINGS_TURN.lock()?;
 
     settings::store(&dirs.settings, &settings.checked(&access))
 }
@@ -192,14 +192,14 @@ pub fn window_box(window: WebviewWindow) -> Result<WindowBox, AppError> {
 
 #[tauri::command(async)]
 pub fn recovery_write(
-    access: State<'_, Mutex<Access>>,
+    access: State<'_, Access>,
     dirs: State<'_, Dirs>,
     doc: RecoveryDoc,
 ) -> Result<(), AppError> {
-    // held for the same reason as in save_settings
-    let access = access.lock()?;
+    let doc = doc.checked(&access);
+    let _turn = RECOVERY_TURN.lock()?;
 
-    recovery::write(&dirs.recovery, &doc.checked(&access))
+    recovery::write(&dirs.recovery, &doc)
 }
 
 #[tauri::command(async)]
@@ -229,13 +229,13 @@ pub fn render_export(
 #[tauri::command]
 pub async fn export_file(
     app: AppHandle,
-    access: State<'_, Mutex<Access>>,
+    access: State<'_, Access>,
     text: String,
     title: String,
     options: ExportOptions,
     path: String,
 ) -> Result<(), AppError> {
-    let path = access.lock()?.check(Path::new(&path))?;
+    let path = access.check(Path::new(&path))?;
     let html = export::render(&text, &title, &options)?;
 
     match options {

@@ -184,7 +184,7 @@ mod tests {
         fs::create_dir(root.join("Klasor")).unwrap();
         fs::write(root.join("Klasor/Not.md"), "a").unwrap();
         fs::write(root.join("gizli.md"), "b").unwrap();
-        let mut access = Access::default();
+        let access = Access::default();
         access.allow_folder(&root.join("Klasor")).unwrap();
 
         let settings = |folder: Option<&str>, file: Option<&str>| Settings {

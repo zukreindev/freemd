@@ -1,6 +1,7 @@
 use std::collections::HashSet;
 use std::io::ErrorKind;
 use std::path::{self, Path, PathBuf};
+use std::sync::Mutex;
 
 use tauri::Url;
 
@@ -9,30 +10,42 @@ use crate::error::AppError;
 const LINK_SCHEMES: [&str; 3] = ["http", "https", "mailto"];
 
 #[derive(Default)]
-pub struct Access {
+struct Allowed {
     files: HashSet<PathBuf>,
     folders: HashSet<PathBuf>,
 }
 
+impl Allowed {
+    fn covers(&self, path: &Path) -> bool {
+        self.files.contains(path) || self.folders.iter().any(|folder| path.starts_with(folder))
+    }
+}
+
+// paths are resolved before the lock, a drive that does not answer must not hold up the others.
+// nothing is ever taken out of the sets, so that leaves no gap between resolving and checking
+#[derive(Default)]
+pub struct Access(Mutex<Allowed>);
+
 impl Access {
-    pub fn allow_file(&mut self, p: &Path) -> Result<PathBuf, AppError> {
+    pub fn allow_file(&self, p: &Path) -> Result<PathBuf, AppError> {
         let path = resolve(p)?;
-        self.files.insert(path.clone());
+        self.0.lock()?.files.insert(path.clone());
 
         Ok(path)
     }
 
-    pub fn allow_folder(&mut self, p: &Path) -> Result<PathBuf, AppError> {
+    pub fn allow_folder(&self, p: &Path) -> Result<PathBuf, AppError> {
         let path = dunce::canonicalize(p).map_err(AppError::at(p))?;
-        self.folders.insert(path.clone());
+        self.0.lock()?.folders.insert(path.clone());
 
         Ok(path)
     }
 
     pub fn check(&self, p: &Path) -> Result<PathBuf, AppError> {
-        resolve(p)
-            .ok()
-            .filter(|path| self.covers(path))
+        let path = resolve(p).ok();
+        let allowed = self.0.lock()?;
+
+        path.filter(|path| allowed.covers(path))
             .ok_or_else(|| not_allowed(p.display().to_string()))
     }
 
@@ -41,10 +54,6 @@ impl Access {
         let path = self.check(Path::new(&path?)).ok()?;
 
         Some(path.display().to_string())
-    }
-
-    fn covers(&self, path: &Path) -> bool {
-        self.files.contains(path) || self.folders.iter().any(|folder| path.starts_with(folder))
     }
 }
 
@@ -80,6 +89,8 @@ fn resolve_missing(path: &Path) -> Result<PathBuf, AppError> {
 mod tests {
     use std::fs;
     use std::process::Command;
+    use std::thread;
+    use std::time::Duration;
 
     use tempfile::TempDir;
 
@@ -105,7 +116,7 @@ mod tests {
     #[test]
     fn access_blocks_outside_paths() {
         let (_d, root) = tree();
-        let mut access = Access::default();
+        let access = Access::default();
         assert_blocked(&access, root.join("klasor\\Not.md"));
 
         access.allow_folder(&root.join("klasor")).unwrap();
@@ -140,7 +151,7 @@ mod tests {
             .unwrap();
         assert!(output.status.success());
 
-        let mut access = Access::default();
+        let access = Access::default();
         access.allow_folder(&root.join("klasor")).unwrap();
         assert_blocked(&access, root.join("klasor\\bag\\a.md"));
         assert_blocked(&access, root.join("klasor\\bag\\yeni.md"));
@@ -149,7 +160,7 @@ mod tests {
     #[test]
     fn access_allows_new_file_in_allowed_folder() {
         let (_d, root) = tree();
-        let mut access = Access::default();
+        let access = Access::default();
         let folder = access.allow_folder(&root.join("KLASOR")).unwrap();
         assert_eq!(folder, root.join("klasor"));
         assert_eq!(
@@ -161,7 +172,7 @@ mod tests {
     #[test]
     fn allowed_file_does_not_open_its_folder() {
         let (_d, root) = tree();
-        let mut access = Access::default();
+        let access = Access::default();
         let path = access.allow_file(&root.join("klasor\\NOT.md")).unwrap();
         assert_eq!(path, root.join("klasor\\Not.md"));
         assert_eq!(access.check(&root.join("klasor\\not.md")).unwrap(), path);
@@ -171,7 +182,7 @@ mod tests {
     #[test]
     fn save_path_may_not_exist_yet() {
         let (_d, root) = tree();
-        let mut access = Access::default();
+        let access = Access::default();
         let path = access
             .allow_file(&root.join("klasor\\..\\KLASOR\\Yeni.md"))
             .unwrap();
@@ -185,10 +196,29 @@ mod tests {
     #[test]
     fn allowed_file_stays_allowed_when_its_folder_is_deleted() {
         let (_d, root) = tree();
-        let mut access = Access::default();
+        let access = Access::default();
         let path = access.allow_file(&root.join("klasor\\Not.md")).unwrap();
         fs::remove_dir_all(root.join("klasor")).unwrap();
         assert_eq!(access.check(&path).unwrap(), path);
+    }
+
+    #[test]
+    fn paths_are_resolved_before_the_lock() {
+        let (_d, root) = tree();
+        let access = Access::default();
+        let path = access.allow_file(&root.join("klasor\\Not.md")).unwrap();
+
+        let lock = access.0.lock().unwrap();
+        let checked = thread::scope(|scope| {
+            let check = scope.spawn(|| access.check(&root.join("klasor\\NOT.md")));
+            thread::sleep(Duration::from_millis(500));
+            // from now on the path no longer leads to the real name of the file
+            fs::rename(root.join("klasor"), root.join("eski")).unwrap();
+            drop(lock);
+
+            check.join().unwrap()
+        });
+        assert_eq!(checked.unwrap(), path);
     }
 
     #[test]

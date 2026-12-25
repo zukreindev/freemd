@@ -11,7 +11,6 @@ mod settings;
 
 use std::env;
 use std::path::Path;
-use std::sync::Mutex;
 use std::thread;
 use std::time::Duration;
 
@@ -63,10 +62,10 @@ pub fn run() -> tauri::Result<()> {
         settings: app.path().app_config_dir()?,
         recovery: app.path().app_local_data_dir()?.join("recovery"),
     };
-    let access = Mutex::new(stored_access(
+    let access = stored_access(
         &settings::load(&dirs.settings),
         &recovery::list_all(&dirs.recovery),
-    ));
+    );
     let launched = LaunchPaths::default();
     let args: Vec<_> = env::args_os()
         .map(|arg| arg.to_string_lossy().into_owned())
@@ -86,7 +85,7 @@ pub fn run() -> tauri::Result<()> {
 }
 
 fn open_again(app: &AppHandle, args: &[String], cwd: &Path) {
-    let access = app.state::<Mutex<Access>>();
+    let access = app.state::<Access>();
 
     // the window comes forward even when the files cannot be opened
     let _ = app.state::<LaunchPaths>().add(args, cwd, &access);
@@ -121,7 +120,7 @@ fn show_if_hidden(window: &WebviewWindow) {
 }
 
 fn stored_access(settings: &Settings, copies: &[RecoveryDoc]) -> Access {
-    let mut access = Access::default();
+    let access = Access::default();
     let copied = copies.iter().filter_map(|copy| copy.path.as_ref());
 
     // a path that is gone must not stop the start or block the other paths

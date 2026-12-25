@@ -190,7 +190,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let root = dunce::canonicalize(dir.path()).unwrap();
         fs::write(root.join("Not.md"), "a").unwrap();
-        let mut access = Access::default();
+        let access = Access::default();
         access.allow_file(&root.join("Not.md")).unwrap();
 
         let at = |name: &str| RecoveryDoc {

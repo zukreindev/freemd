@@ -11,14 +11,15 @@ use crate::folder;
 pub struct LaunchPaths(Mutex<Vec<String>>);
 
 impl LaunchPaths {
-    pub fn add(&self, args: &[String], cwd: &Path, access: &Mutex<Access>) -> Result<(), AppError> {
-        let mut access = access.lock()?;
-        let paths = paths_from_args(args, cwd);
-        let allowed = paths.iter().filter_map(|path| access.allow_file(path).ok());
+    pub fn add(&self, args: &[String], cwd: &Path, access: &Access) -> Result<(), AppError> {
+        let allowed: Vec<_> = paths_from_args(args, cwd)
+            .iter()
+            .filter_map(|path| access.allow_file(path).ok())
+            .collect();
 
         self.0
             .lock()?
-            .extend(allowed.map(|path| path.display().to_string()));
+            .extend(allowed.iter().map(|path| path.display().to_string()));
 
         Ok(())
     }
@@ -113,7 +114,7 @@ mod tests {
     #[test]
     fn paths_are_allowed_before_they_are_handed_out() {
         let (_d, root) = tree();
-        let access = Mutex::default();
+        let access = Access::default();
         let launched = LaunchPaths::default();
         let folder = root.join("Çalışma notları");
         launched
@@ -126,7 +127,6 @@ mod tests {
         let paths = launched.take().unwrap();
         assert_eq!(paths, [root.join("a.md").display().to_string()]);
 
-        let access = access.lock().unwrap();
         assert!(access.check(Path::new(&paths[0])).is_ok());
         for blocked in ["b.markdown", "c.txt", "Çalışma notları"] {
             assert!(access.check(&root.join(blocked)).is_err());
@@ -136,7 +136,7 @@ mod tests {
     #[test]
     fn paths_wait_until_they_are_taken_and_are_taken_once() {
         let (_d, root) = tree();
-        let access = Mutex::default();
+        let access = Access::default();
         let launched = LaunchPaths::default();
         for name in ["a.md", "b.markdown"] {
             launched
