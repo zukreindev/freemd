@@ -1,6 +1,6 @@
 import type { AppError, Backend, Eol, FileDoc, Settings } from './backend';
 
-const UNTITLED = 'Adsız';
+export const UNTITLED = 'Adsız';
 const MARKDOWN_NAME = /\.(?:md|markdown)$/i;
 const COPY_INTERVAL_MS = 2_000;
 
@@ -65,9 +65,6 @@ export type DocumentsState = {
     message: { owner: string; notice: Notice } | null;
 };
 
-const textOf = (error: unknown, texts: ErrorTexts) =>
-    texts[(error as AppError).kind] ?? texts.other;
-
 const folderLengthOf = (path: string) => path.lastIndexOf('\\') + 1;
 
 const loadFile = (doc: Doc, file: FileDoc) =>
@@ -92,6 +89,11 @@ const createTurns = () => {
         }
     };
 };
+
+export const errorTextOf = (error: unknown, texts: ErrorTexts) =>
+    texts[(error as AppError).kind] ?? texts.other;
+
+export const folderOf = (path: string | null) => path && path.slice(0, folderLengthOf(path));
 
 export const withoutExtension = (name: string) => name.replace(MARKDOWN_NAME, '');
 
@@ -242,10 +244,9 @@ export const createDocuments = (
 
         const { id, name } = doc;
         const suggested = MARKDOWN_NAME.test(name) ? name : `${name}.md`;
-        const folder = doc.path && doc.path.slice(0, folderLengthOf(doc.path));
 
         try {
-            const path = await backend.pickSavePath(suggested, folder, 'md');
+            const path = await backend.pickSavePath(suggested, folderOf(doc.path), 'md');
 
             if (!path) return false;
 
@@ -268,7 +269,7 @@ export const createDocuments = (
 
             return true;
         } catch (error) {
-            report(id, textOf(error, SAVE_ERRORS));
+            report(id, errorTextOf(error, SAVE_ERRORS));
             return false;
         }
     };
@@ -289,7 +290,7 @@ export const createDocuments = (
             }
         } catch (error) {
             if ((error as AppError).kind !== 'changedOnDisk') {
-                report(doc.id, textOf(error, SAVE_ERRORS));
+                report(doc.id, errorTextOf(error, SAVE_ERRORS));
                 return false;
             }
         }
@@ -327,7 +328,7 @@ export const createDocuments = (
 
                 await updateCopy(doc);
             } catch (error) {
-                report(id, textOf(error, OPEN_ERRORS), conflictActions(id));
+                report(id, errorTextOf(error, OPEN_ERRORS), conflictActions(id));
             }
         });
     };
@@ -384,7 +385,7 @@ export const createDocuments = (
             try {
                 show(await openFile(path));
             } catch (error) {
-                report(state.currentId, textOf(error, OPEN_ERRORS));
+                report(state.currentId, errorTextOf(error, OPEN_ERRORS));
             }
         },
         openPicked: async () => {
@@ -395,7 +396,7 @@ export const createDocuments = (
 
                 if (file) show(addFile(file));
             } catch (error) {
-                report(state.currentId, textOf(error, OPEN_ERRORS));
+                report(state.currentId, errorTextOf(error, OPEN_ERRORS));
             }
         },
         setText: (id, text) => {
@@ -446,7 +447,7 @@ export const createDocuments = (
                 try {
                     opened.push(await openFile(path));
                 } catch (error) {
-                    failure = textOf(error, OPEN_ERRORS);
+                    failure = errorTextOf(error, OPEN_ERRORS);
                 }
             }
 

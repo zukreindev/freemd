@@ -5,6 +5,8 @@ import type {
     Backend,
     Entry,
     Eol,
+    ExportOptions,
+    ExportRequest,
     FileDoc,
     Folder,
     RecoveryDoc,
@@ -12,7 +14,8 @@ import type {
     WindowBox,
 } from '~/utils/backend';
 
-const MARGINS = { top: 20, right: 20, bottom: 20, left: 20 };
+const evenMargins = (size: number) => ({ top: size, right: size, bottom: size, left: size });
+
 export const SETTINGS: Settings = {
     theme: 'system',
     lastFolder: null,
@@ -23,11 +26,11 @@ export const SETTINGS: Settings = {
     exportPdf: {
         paper: 'a4',
         landscape: false,
-        margins: MARGINS,
+        margins: evenMargins(20),
         fontPt: 11,
         pageNumbers: true,
     },
-    exportHtml: { margins: MARGINS, textWidth: 'medium', fontPx: 17 },
+    exportHtml: { margins: evenMargins(48), textWidth: 'medium', fontPx: 17 },
 };
 export const WINDOW_BOX: WindowBox = { x: 10, y: 20, width: 1200, height: 820, maximized: false };
 
@@ -36,8 +39,6 @@ type DiskFile = { path: string; text: string; eol: Eol; bom: boolean };
 export const errorOf = (kind: Exclude<AppError['kind'], 'other'>): AppError => ({ kind, path: '' });
 
 const versionOf = ({ text, eol, bom }: Omit<DiskFile, 'path'>) => `${eol} ${bom} ${text}`;
-
-const unused = () => Promise.reject(new Error('unused command'));
 
 const createWindow = () => {
     let handleClose = () => {};
@@ -49,7 +50,9 @@ const createWindow = () => {
         minimize: vi.fn(async () => {}),
         toggleMaximize: vi.fn(async () => {}),
         isMaximized: vi.fn(async () => false),
-        close: vi.fn(async () => handleClose()),
+        close: vi.fn(async () => {
+            handleClose();
+        }),
         destroy: vi.fn(async () => {}),
         onCloseRequest: vi.fn(async (handler: () => void) => {
             handleClose = handler;
@@ -126,7 +129,7 @@ export const createDisk = () => {
             },
         ),
         openLink: vi.fn(async (_url: string) => {}),
-        reveal: unused,
+        reveal: vi.fn(async (_path: string) => {}),
         listFolder: vi.fn(async (path: string) => list(path)),
         loadSettings: vi.fn(async (): Promise<Settings> => structuredClone(SETTINGS)),
         saveSettings: vi.fn(async (_settings: Settings) => {}),
@@ -137,13 +140,23 @@ export const createDisk = () => {
         recoveryRemove: vi.fn(async (id: string) => {
             copies.delete(id);
         }),
-        renderExport: unused,
-        exportFile: unused,
+        renderExport: vi.fn(
+            async (text: string, title: string, options: ExportOptions) =>
+                `<!doctype html><title>${title}</title><!--${JSON.stringify(options)}--><p>${text}`,
+        ),
+        exportFile: vi.fn(async (_request: ExportRequest) => {}),
         window: createWindow(),
     } satisfies Backend;
 
     const hold = (
-        command: 'pickSavePath' | 'readFile' | 'fileVersion' | 'saveFile' | 'recoveryWrite',
+        command:
+            | 'pickSavePath'
+            | 'readFile'
+            | 'fileVersion'
+            | 'saveFile'
+            | 'recoveryWrite'
+            | 'renderExport'
+            | 'exportFile',
     ) => {
         const mock = backend[command] as Mock<(...args: unknown[]) => Promise<unknown>>;
         const { promise, resolve } = Promise.withResolvers<null>();

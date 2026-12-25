@@ -106,6 +106,7 @@
     --on-close: #fff;
     --menu-shadow: 0 16px 48px #0000002e;
     --overlay-shadow: 0 0 0 1px var(--line), 0 12px 40px #0003;
+    --page-shadow: 0 1px 2px #0002, 0 14px 40px #0000001f;
 
     --font-text: 'Schibsted Grotesk', 'Segoe UI', system-ui, sans-serif;
     --font-code: 'JetBrains Mono', ui-monospace, Consolas, monospace;

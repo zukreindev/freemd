@@ -1,53 +1,74 @@
 <template>
-    <div v-if="current" :class="['shell', { 'is-quiet': quiet }]" @mousemove="handleMouseMove">
-        <TitleBar
-            v-model:sidebar-open="isSidebarOpen"
-            class="fading"
-            :name="current.name"
-            :is-unsaved="isDirty(current)"
-            @pick="handlePick"
-            @focusin="wake"
-            @mousedown.prevent
-        />
-        <SideBar
-            v-if="isSidebarOpen"
-            v-model:tab="settings.sidebarTab"
-            class="fading side"
-            @focusin="wake"
+    <template v-if="current">
+        <div
+            :class="['shell', { 'is-quiet': quiet }]"
+            :inert="screen === 'export'"
+            @mousemove="handleMouseMove"
         >
-            <FileList
-                v-if="settings.sidebarTab === 'files'"
-                @opened="handleOpened"
-                @open-folder="run('openFolder')"
+            <TitleBar
+                v-model:sidebar-open="isSidebarOpen"
+                class="fading"
+                :name="current.name"
+                :is-unsaved="isDirty(current)"
+                @pick="handlePick"
+                @focusin="wake"
+                @mousedown.prevent
             />
-            <OutlineList
-                v-else
-                :headings="stats.headings"
-                :active="stats.active"
-                @go="handleGoTo"
+            <SideBar
+                v-if="isSidebarOpen"
+                v-model:tab="settings.sidebarTab"
+                class="fading side"
+                @focusin="wake"
+            >
+                <FileList
+                    v-if="settings.sidebarTab === 'files'"
+                    @opened="handleOpened"
+                    @open-folder="run('openFolder')"
+                />
+                <OutlineList
+                    v-else
+                    :headings="stats.headings"
+                    :active="stats.active"
+                    @go="handleGoTo"
+                />
+            </SideBar>
+            <NoticeBar
+                v-if="documents.notice && screen === 'editor'"
+                class="notice"
+                :notice="documents.notice"
             />
-        </SideBar>
-        <NoticeBar v-if="documents.notice" class="notice" :notice="documents.notice" />
-        <main @pointerdown="closeOverlay">
-            <EditorPane
-                :id="current.id"
-                ref="pane"
-                :text="current.text"
-                @change="documents.setText"
-                @stats="stats = $event"
-                @open-link="handleOpenLink"
-                @beforeinput="handleBeforeInput"
+            <main @pointerdown="closeOverlay">
+                <EditorPane
+                    :id="current.id"
+                    ref="pane"
+                    :text="current.text"
+                    @change="documents.setText"
+                    @stats="stats = $event"
+                    @open-link="handleOpenLink"
+                    @beforeinput="handleBeforeInput"
+                />
+                <StartHints v-if="!current.path && !current.text" @pick="run" />
+            </main>
+            <StatusBar
+                class="fading status"
+                :words="stats.words"
+                @focusin="wake"
+                @mousedown.prevent
             />
-            <StartHints v-if="!current.path && !current.text" @pick="run" />
-        </main>
-        <StatusBar class="fading status" :words="stats.words" @focusin="wake" @mousedown.prevent />
+        </div>
+        <ExportScreen
+            v-if="screen === 'export'"
+            :doc="current"
+            :heading="stats.headings[0]?.text"
+            @close="closeExport"
+        />
         <CloseDialog
             v-model:open="isAsking"
             :docs="unsaved"
             @save="saveAndClose"
             @discard="discardAndClose"
         />
-    </div>
+    </template>
 </template>
 
 <script setup lang="ts">
@@ -57,6 +78,7 @@ import type { Command } from '~/utils/commands';
 const SETTINGS_DELAY_MS = 500;
 const TYPED = ['insertText', 'insertCompositionText'];
 const LINK_ERROR = 'Bu bağlantı açılamadı.';
+const EXPORT_SCREEN_COMMANDS: Command[] = ['save', 'export'];
 
 const backend = useBackend();
 const documents = useDocuments();
@@ -81,6 +103,19 @@ const focusIfLost = async () => {
     if (document.activeElement === document.body) pane.value!.focus();
 };
 
+const openExport = () => {
+    screen.value = 'export';
+    wake();
+};
+
+const closeExport = async () => {
+    // a number that is still being typed counts, like when leaving its box
+    (document.activeElement as HTMLElement).blur();
+    screen.value = 'editor';
+    await nextTick();
+    pane.value!.focus();
+};
+
 const commands: Record<Command, () => unknown> = {
     create: () => {
         documents.create();
@@ -102,9 +137,7 @@ const commands: Record<Command, () => unknown> = {
     saveAs: async () => {
         if (await documents.saveAs(documents.currentId)) await refreshFolders();
     },
-    export: () => {
-        screen.value = 'export';
-    },
+    export: () => (screen.value === 'editor' ? openExport() : closeExport()),
     toggleSidebar: () => {
         isSidebarOpen.value = !isSidebarOpen.value;
 
@@ -149,6 +182,11 @@ const handleKeydown = (event: KeyboardEvent) => {
     if (!current.value || isAsking.value || event.defaultPrevented) return;
 
     if (event.key === 'Escape') {
+        if (screen.value === 'export') {
+            closeExport();
+            return;
+        }
+
         closeOverlay();
         focusIfLost();
         return;
@@ -159,7 +197,9 @@ const handleKeydown = (event: KeyboardEvent) => {
     if (!command) return;
 
     event.preventDefault();
-    if (!event.repeat) run(command);
+
+    if (event.repeat) return;
+    if (screen.value === 'editor' || EXPORT_SCREEN_COMMANDS.includes(command)) run(command);
 };
 
 const openLastFolder = async () => {
@@ -199,7 +239,9 @@ watch(
 );
 
 // the dialog gives the focus back, but not the caret
-watch(isAsking, (isOpen) => !isOpen && pane.value!.focus(), { flush: 'post' });
+watch(isAsking, (isOpen) => !isOpen && screen.value === 'editor' && pane.value!.focus(), {
+    flush: 'post',
+});
 
 useWindowEvent('keydown', handleKeydown);
 useWindowEvent('focus', () => {

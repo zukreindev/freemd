@@ -1,15 +1,25 @@
 const CLOSE_ERROR = 'Pencere kapatılamadı. Yeniden dene.';
+const WAITING = 'Dışa aktarma bitince pencere kapanacak.';
 
 export const useClosing = () => {
     const backend = useBackend();
     const documents = useDocuments();
     const { settings, saveSettings } = useSettings();
     const { wake } = useQuiet();
+    const { running } = useExporting();
     const isAsking = ref(false);
 
     const unsaved = computed(() => documents.docs.filter(isDirty));
 
     const closeWindow = async () => {
+        if (running.value) {
+            documents.notice = { tone: 'info', text: WAITING, actions: [] };
+
+            if (!(await running.value)) return;
+            // written while it was waiting
+            if (unsaved.value.length) return requestClose();
+        }
+
         // old settings are better than a window that cannot be closed
         await saveSettings().catch(() => null);
 
@@ -20,7 +30,7 @@ export const useClosing = () => {
         }
     };
 
-    const requestClose = async () => {
+    const requestClose = async (): Promise<void> => {
         if (!unsaved.value.length) return closeWindow();
 
         wake();
