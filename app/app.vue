@@ -63,8 +63,9 @@
             @close="closeExport"
         />
         <CloseDialog
-            v-model:open="isAsking"
+            :open="isAsking"
             :docs="unsaved"
+            @update:open="cancelClose"
             @save="saveAndClose"
             @discard="discardAndClose"
         />

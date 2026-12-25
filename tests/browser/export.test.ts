@@ -815,6 +815,134 @@ describe('üretim sürerken kapatma', () => {
         await expect.poll(() => dialog().open).toBe(true);
         expect(backend.window.destroy).not.toHaveBeenCalled();
     });
+
+    test.each([
+        ['Vazgeç', () => userEvent.click(button('Vazgeç'))],
+        ['Esc', () => type('{Escape}')],
+    ])('%s bekleyen kapatmayı da geri çeker', async (_name, answer) => {
+        const { backend, fileAt, release } = await closeWhileExporting();
+
+        await type('{Escape}');
+        await expect.poll(exportScreen).toBeNull();
+        await type('a');
+        await backend.window.close();
+        await expect.poll(() => dialog().open).toBe(true);
+        await answer();
+        await expect.poll(() => dialog().open).toBe(false);
+        expect(notice()).toBeNull();
+
+        await type('{Control>}s{/Control}');
+        await expect.poll(() => fileAt(RECIPE)!.text).toBe('# aBir\n\nmetin');
+        release();
+
+        await expect.poll(() => notice()?.textContent).toContain('PDF kaydedildi');
+        await type(EXPORT_KEYS);
+        await expect.element(button('PDF olarak kaydet')).toBeEnabled();
+        expect(backend.window.destroy).not.toHaveBeenCalled();
+    });
+
+    describe('kaydedilmemiş metin varken', () => {
+        const askWhileExporting = async () => {
+            const disk = await openShell({ files: { [OTHER]: 'başka' } });
+
+            await type('Taslak');
+            await expect.poll(() => disk.copies.size, { timeout: 4000 }).toBe(1);
+            await type(EXPORT_KEYS);
+            await expect.poll(frame).not.toBeNull();
+            disk.backend.pickSavePath.mockResolvedValue(PDF);
+
+            const release = disk.hold('exportFile');
+
+            await save();
+            await expect.poll(() => disk.backend.exportFile.mock.calls.length).toBe(1);
+            await disk.backend.window.close();
+            await expect.poll(() => dialog().open).toBe(true);
+
+            return { ...disk, release };
+        };
+
+        const discard = async () => {
+            await userEvent.click(button('Kaydetme'));
+            await expect.poll(() => notice()?.textContent).toContain(CLOSING);
+        };
+
+        test('Kaydetme üretim bitince kapatır ve kopyayı siler', async () => {
+            const { backend, copies, release } = await askWhileExporting();
+
+            await discard();
+            expect(copies.size).toBe(1);
+            release();
+
+            await expect.poll(() => backend.window.destroy.mock.calls.length).toBe(1);
+            expect(copies.size).toBe(0);
+        });
+
+        test('üretim başarısızsa Kaydetme metni ve kopyayı silmez', async () => {
+            const { backend, copies, release } = await askWhileExporting();
+
+            await discard();
+            backend.exportFile.mockRejectedValue(errorOf('denied'));
+            release();
+
+            await expect.poll(() => notice()?.role).toBe('alert');
+            await expect.element(button('PDF olarak kaydet')).toBeEnabled();
+            expect(editorText()).toBe('# Taslak');
+            expect(copies.size).toBe(1);
+            expect(backend.window.destroy).not.toHaveBeenCalled();
+        });
+
+        test('beklerken açılan dosya Kaydetme cevabını da geri çeker', async () => {
+            const { backend, copies, launch, release } = await askWhileExporting();
+
+            await discard();
+            launch(OTHER);
+            await expect.poll(editorText).toBe('başka');
+            release();
+
+            await expect.poll(() => notice()?.textContent).toContain('PDF kaydedildi');
+            await type(EXPORT_KEYS);
+            await expect.element(button('PDF olarak kaydet')).toBeEnabled();
+            expect(copies.size).toBe(1);
+            expect(backend.window.destroy).not.toHaveBeenCalled();
+        });
+
+        test('Kaydetme dedikten sonra yazılan metin için yeniden sorar', async () => {
+            const { backend, copies, release } = await askWhileExporting();
+
+            await discard();
+            await type('{Escape}');
+            await expect.poll(exportScreen).toBeNull();
+            await type(' iki');
+            release();
+
+            await expect.poll(() => dialog().open).toBe(true);
+            expect(editorText()).toBe('# Taslak iki');
+            expect(copies.size).toBe(1);
+            expect(backend.window.destroy).not.toHaveBeenCalled();
+        });
+
+        test('ikinci soruda Kaydet seçilince ilk cevap metni silmez', async () => {
+            const { backend, copies, fileAt, hold, release } = await askWhileExporting();
+
+            await discard();
+            await backend.window.close();
+            await expect.poll(() => dialog().open).toBe(true);
+            backend.pickSavePath.mockResolvedValue(NOTE);
+
+            const releaseDialog = hold('pickSavePath');
+
+            await userEvent.click(button('Kaydet'));
+            await expect.poll(() => backend.pickSavePath.mock.calls.length).toBe(2);
+            release();
+            await expect.element(button('PDF olarak kaydet')).toBeEnabled();
+            expect(copies.size).toBe(1);
+            expect(backend.window.destroy).not.toHaveBeenCalled();
+
+            releaseDialog();
+            await expect.poll(() => backend.window.destroy.mock.calls.length).toBe(1);
+            expect(fileAt(NOTE)!.text).toBe('# Taslak');
+        });
+    });
 });
 
 describe('ekrana giriş ve çıkış', () => {

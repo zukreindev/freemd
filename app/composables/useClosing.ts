@@ -11,19 +11,24 @@ export const useClosing = () => {
 
     const unsaved = computed(() => documents.docs.filter(isDirty));
 
-    let isClosing = false;
+    // a new request or a cancel ends what is still waiting for an older one
+    let version = 0;
 
-    const closeWindow = async () => {
-        if (running.value) {
-            documents.notice = { tone: 'info', text: WAITING, actions: [] };
+    const waitForExport = async () => {
+        if (!running.value) return true;
 
-            if (!(await running.value)) return;
-        }
+        documents.notice = { tone: 'info', text: WAITING, actions: [] };
+
+        return running.value;
+    };
+
+    const closeWindow = async (current: number) => {
+        if (!(await waitForExport())) return;
 
         // old settings are better than a window that cannot be closed
         await saveSettings().catch(() => null);
 
-        if (!isClosing) return;
+        if (current !== version) return;
         // written while it was waiting
         if (unsaved.value.length) return requestClose();
 
@@ -35,9 +40,9 @@ export const useClosing = () => {
     };
 
     const requestClose = async (): Promise<void> => {
-        isClosing = true;
+        const current = ++version;
 
-        if (!unsaved.value.length) return closeWindow();
+        if (!unsaved.value.length) return closeWindow(current);
 
         wake();
         isAsking.value = true;
@@ -45,24 +50,37 @@ export const useClosing = () => {
     };
 
     const cancelClose = () => {
-        isClosing = false;
+        version++;
         isAsking.value = false;
+
+        if (documents.notice?.text === WAITING) documents.notice = null;
     };
 
     const saveAndClose = async () => {
+        const current = version;
+
         isAsking.value = false;
 
-        if (await documents.saveAll()) await closeWindow();
+        if (await documents.saveAll()) await closeWindow(current);
     };
 
     const discardAndClose = async () => {
-        const { lastFile } = settings.value;
+        const current = version;
+        const texts = unsaved.value.map(({ text }) => text);
 
         isAsking.value = false;
+
+        // a failed export needs the text for another try
+        if (!(await waitForExport()) || current !== version) return;
+        // the answer did not cover what was typed after it
+        if (unsaved.value.some(({ text }) => !texts.includes(text))) return requestClose();
+
+        const { lastFile } = settings.value;
+
         await documents.discardAll();
         // only its changes are gone, it opens again at the next start
         settings.value.lastFile = lastFile;
-        await closeWindow();
+        await closeWindow(current);
     };
 
     return { isAsking, unsaved, requestClose, cancelClose, saveAndClose, discardAndClose };
