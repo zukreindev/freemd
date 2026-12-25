@@ -30,6 +30,7 @@
         "active": true,
         "targets": ["nsis"],
         "icon": ["icons/icon.ico"],
+        "resources": ["THIRD-PARTY-NOTICES.txt"],
         "fileAssociations": [{ "ext": ["md", "markdown"], "name": "Markdown", "role": "Editor" }],
         "windows": {
             "nsis": {

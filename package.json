@@ -13,7 +13,8 @@
         "test:browser": "vitest run --project browser",
         "test:rust": "nuxt generate && cargo test --manifest-path src-tauri/Cargo.toml",
         "typecheck": "nuxt typecheck",
-        "lint": "eslint ."
+        "lint": "eslint .",
+        "notices": "node scripts/notices.mjs"
     },
     "dependencies": {
         "@codemirror/commands": "^6.11.2",
