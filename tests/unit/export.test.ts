@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'vitest';
 import type { PdfOptions } from '~/utils/backend';
+import { exportNameOf } from '~/utils/documents';
 import {
     evenMargins,
-    exportNameOf,
     fitMargins,
     HTML_PAGE,
     marginLimitOf,

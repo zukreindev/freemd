@@ -1,7 +1,11 @@
+import { firstHeadingOf } from '~/editor/stats';
 import type { AppError, Backend, Eol, FileDoc, Settings } from './backend';
 
 export const UNTITLED = 'Adsız';
 const MARKDOWN_NAME = /\.(?:md|markdown)$/i;
+const FORBIDDEN_IN_NAMES = /[\\/:*?"<>|]|(?!\s)\p{Cc}/gu;
+// the save dialog refuses names over 255 units, a letter may take two of them
+const NAME_LENGTH = 100;
 const COPY_INTERVAL_MS = 2_000;
 
 const CONFLICT = 'Bu dosya dışarıda değişti';
@@ -97,6 +101,15 @@ export const errorTextOf = (error: unknown, texts: ErrorTexts) =>
 export const folderOf = (path: string | null) => path && path.slice(0, folderLengthOf(path));
 
 export const withoutExtension = (name: string) => name.replace(MARKDOWN_NAME, '');
+
+export const exportNameOf = (name: string, heading: string) => {
+    if (name !== UNTITLED) return withoutExtension(name);
+
+    const allowed = heading.replaceAll(FORBIDDEN_IN_NAMES, '').replaceAll(/\s+/g, ' ').trim();
+    const letters = [...allowed].slice(0, NAME_LENGTH);
+
+    return letters.join('').replace(/[\s.]+$/, '') || UNTITLED;
+};
 
 export const isDirty = (doc: Doc) => doc.text !== doc.saved || doc.missing;
 
@@ -243,8 +256,9 @@ export const createDocuments = (
     const saveDocAs = async (doc: Doc) => {
         state.message = null;
 
-        const { id, name } = doc;
-        const suggested = MARKDOWN_NAME.test(name) ? name : `${name}.md`;
+        const { id, name, text } = doc;
+        const title = name === UNTITLED ? exportNameOf(name, firstHeadingOf(text)) : name;
+        const suggested = MARKDOWN_NAME.test(title) ? title : `${title}.md`;
 
         try {
             const path = await backend.pickSavePath(suggested, folderOf(doc.path), 'md');
@@ -429,6 +443,8 @@ export const createDocuments = (
         resolve,
         saveAll: async () => {
             for (let doc = state.docs.find(isDirty); doc; doc = state.docs.find(isDirty)) {
+                // the save dialog asks about the document that is seen behind it
+                if (!doc.path) show(doc.id);
                 if (await save(doc.id)) continue;
 
                 // its notice only shows on the document itself

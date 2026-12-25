@@ -1,17 +1,13 @@
 import type { ExportOptions, Margins, PdfOptions } from './backend';
-import { UNTITLED, withoutExtension } from './documents';
 
 const PAPERS_MM = {
     a4: { width: 210, height: 297 },
     a5: { width: 148, height: 210 },
     letter: { width: 216, height: 279 },
 };
-const FORBIDDEN_IN_NAMES = /[\\/:*?"<>|]|(?!\s)\p{Cc}/gu;
 const PX_PER_INCH = 96;
 const MM_PER_INCH = 25.4;
 const LAYOUT_STEPS_PER_PX = 64;
-// the save dialog refuses names over 255 units, a letter may take two of them
-const NAME_LENGTH = 100;
 
 export type ExportFormat = ExportOptions['format'];
 export type PageSize = { width: number; height: number };
@@ -76,13 +72,4 @@ export const printAreaOf = (
     };
 
     return { width: between(width, left, right), height: between(height, top, bottom) };
-};
-
-export const exportNameOf = (name: string, heading: string) => {
-    if (name !== UNTITLED) return withoutExtension(name);
-
-    const allowed = heading.replaceAll(FORBIDDEN_IN_NAMES, '').replaceAll(/\s+/g, ' ').trim();
-    const letters = [...allowed].slice(0, NAME_LENGTH);
-
-    return letters.join('').replace(/[\s.]+$/, '') || UNTITLED;
 };

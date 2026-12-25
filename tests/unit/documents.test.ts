@@ -408,6 +408,24 @@ describe('farklı kaydetme', () => {
         expect(isDirty(doc)).toBe(false);
     });
 
+    test.each([
+        ['giriş\n\n## Pazar: ne alsak?\n\n# Son', 'Pazar ne alsak.md'],
+        ['# README.md', 'README.md'],
+        ['# ???', 'Adsız.md'],
+    ])('adsız belge ilk başlığını önerir: %j', async (text, name) => {
+        const { documents, backend } = setup();
+
+        documents.create();
+        documents.setText(documents.currentId, text);
+        await documents.save(documents.currentId);
+        await documents.saveAs(documents.currentId);
+
+        expect(backend.pickSavePath.mock.calls).toEqual([
+            [name, null, 'md'],
+            [name, null, 'md'],
+        ]);
+    });
+
     test('vazgeçmek hiçbir şey yazmaz', async () => {
         const { documents, backend } = setup();
 
@@ -1288,6 +1306,30 @@ describe('hepsini kaydetme', () => {
         expect(await documents.saveAll()).toBe(true);
         expect([...files.values()].map(({ text }) => text)).toEqual(['b', 'b', 'b']);
         expect(documents.docs.some(isDirty)).toBe(false);
+    });
+
+    test('adsız belge yeri sorulurken görünür ve kendi başlığını önerir', async () => {
+        const { documents, backend, fileAt } = setup();
+        const asked: string[][] = [];
+
+        for (const text of ['# Bir', '# İki']) {
+            documents.create();
+            documents.setText(documents.currentId, text);
+        }
+
+        backend.pickSavePath.mockImplementation(async (name) => {
+            asked.push([name, currentOf(documents).text]);
+
+            return `C:\\Notlar\\${name}`;
+        });
+
+        expect(await documents.saveAll()).toBe(true);
+        expect(asked).toEqual([
+            ['Bir.md', '# Bir'],
+            ['İki.md', '# İki'],
+        ]);
+        expect(fileAt('C:\\Notlar\\Bir.md')!.text).toBe('# Bir');
+        expect(fileAt('C:\\Notlar\\İki.md')!.text).toBe('# İki');
     });
 
     test('kaydedilemeyen belgede durur ve onu gösterir', async () => {

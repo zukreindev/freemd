@@ -1,6 +1,6 @@
-import type { EditorState } from '@codemirror/state';
+import { EditorState } from '@codemirror/state';
 import type { SyntaxNode } from '@lezer/common';
-import { parsedTree } from './blocks';
+import { markdownLanguage, parsedTree } from './blocks';
 
 const WORD = /[\p{L}\p{N}\p{M}]+(?:[-'’][\p{L}\p{N}\p{M}]+)*/gu;
 const HEADING = /^(?:ATX|Setext)Heading(\d)$/;
@@ -67,4 +67,10 @@ export const readStats = (state: EditorState): Stats => {
         headings,
         active: active < 0 ? null : active,
     };
+};
+
+export const firstHeadingOf = (text: string) => {
+    const state = EditorState.create({ doc: text, extensions: markdownLanguage });
+
+    return readStats(state).headings[0]?.text ?? '';
 };
