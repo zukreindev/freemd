@@ -48,6 +48,7 @@ export interface Documents {
     notice: Notice | null;
     create(): void;
     open(path: string): Promise<void>;
+    openAll(paths: string[]): Promise<void>;
     openPicked(): Promise<void>;
     setText(id: string, text: string): void;
     save(id: string): Promise<boolean>;
@@ -351,6 +352,30 @@ export const createDocuments = (
     const openFile = async (path: string) =>
         findByPath(path)?.id ?? addFile(await backend.readFile(path));
 
+    const openFiles = async (paths: string[]) => {
+        const opened: string[] = [];
+        let failure = '';
+
+        for (const path of paths) {
+            try {
+                opened.push(await openFile(path));
+            } catch (error) {
+                failure = errorTextOf(error, OPEN_ERRORS);
+            }
+        }
+
+        return { opened, failure };
+    };
+
+    const openAll = async (paths: string[]) => {
+        state.message = null;
+
+        const { opened, failure } = await openFiles(paths);
+
+        if (opened.length) show(opened[0]!);
+        if (failure) report(state.currentId, failure);
+    };
+
     return {
         get docs() {
             return state.docs;
@@ -379,15 +404,8 @@ export const createDocuments = (
             state.message = null;
             show(add());
         },
-        open: async (path) => {
-            state.message = null;
-
-            try {
-                show(await openFile(path));
-            } catch (error) {
-                report(state.currentId, errorTextOf(error, OPEN_ERRORS));
-            }
-        },
+        open: (path) => openAll([path]),
+        openAll,
         openPicked: async () => {
             state.message = null;
 
@@ -440,16 +458,7 @@ export const createDocuments = (
 
             await checkDisk();
 
-            const opened: string[] = [];
-            let failure = '';
-
-            for (const path of launchPaths) {
-                try {
-                    opened.push(await openFile(path));
-                } catch (error) {
-                    failure = errorTextOf(error, OPEN_ERRORS);
-                }
-            }
+            const { opened, failure } = await openFiles(launchPaths);
 
             if (lastFile && !launchPaths.length) {
                 const last = await openFile(lastFile).catch(() => null);

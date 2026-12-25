@@ -1342,6 +1342,51 @@ describe('hepsini kaydetme', () => {
     });
 });
 
+describe('birden çok dosyayı açma', () => {
+    test('hepsi sırayla eklenir, ilki gösterilir', async () => {
+        const { documents, put } = await openEdited();
+
+        put(OTHER, 'b');
+        put(THIRD, 'c');
+        await documents.openAll([THIRD, OTHER]);
+
+        expect(namesOf(documents)).toEqual(['Not.md', 'Üçüncü.md', 'Başka.md']);
+        expect(currentOf(documents).path).toBe(THIRD);
+        expect(isDirty(docAt(documents, NOTE))).toBe(true);
+    });
+
+    test('zaten açık dosya kaydedilmemiş metniyle gösterilir', async () => {
+        const { documents, put, doc } = await openEdited('yazılan');
+
+        put(OTHER, 'b');
+        await documents.open(OTHER);
+        await documents.openAll([NOTE]);
+
+        expect(documents.currentId).toBe(doc.id);
+        expect(doc.text).toBe('yazılan');
+        expect(namesOf(documents)).toEqual(['Not.md', 'Başka.md']);
+    });
+
+    test('açılamayan dosya söylenir, sonraki gösterilir', async () => {
+        const { documents, put } = await openNote();
+
+        put(OTHER, 'b');
+        await documents.openAll([THIRD, OTHER]);
+
+        expect(currentOf(documents).path).toBe(OTHER);
+        expect(documents.notice).toEqual({ tone: 'error', text: NOT_FOUND, actions: [] });
+    });
+
+    test('hiçbiri açılamazsa belge yerinde kalır', async () => {
+        const { documents, doc } = await openEdited();
+
+        await documents.openAll([THIRD]);
+
+        expect(documents.currentId).toBe(doc.id);
+        expect(documents.notice?.text).toBe(NOT_FOUND);
+    });
+});
+
 describe('açılış', () => {
     test('son dosya yoksa boş belge gelir, hata çıkmaz', async () => {
         for (const lastFile of [null, NOTE]) {

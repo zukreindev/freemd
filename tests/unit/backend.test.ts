@@ -101,6 +101,7 @@ test.each<[string, Call, Record<string, unknown>]>([
             path: PATH,
         },
     ],
+    ['take_launch_paths', (backend) => backend.takeLaunchPaths(), {}],
 ])('%s komutu adı ve bağımsız değişkenleriyle çağrılır', async (command, call, args) => {
     expect(await call(tauriBackend)).toBe('yanıt');
     expect(invoke).toHaveBeenCalledExactlyOnceWith(command, args, undefined);
@@ -113,4 +114,20 @@ test('soru için pencere simge durumundan çıkar ve öne gelir', async () => {
         'plugin:window|unminimize',
         'plugin:window|set_focus',
     ]);
+});
+
+test('ikinci açılış olayı yol taşımaz, yalnızca haber verir', async () => {
+    const transformCallback = vi.fn((_callback: (event: unknown) => void) => 7);
+    const handler = vi.fn();
+
+    vi.stubGlobal('window', { __TAURI_INTERNALS__: { invoke, transformCallback } });
+    await tauriBackend.onOpenPaths(handler);
+
+    expect(invoke.mock.lastCall!.slice(0, 2)).toEqual([
+        'plugin:event|listen',
+        { event: 'open-paths', target: { kind: 'Any' }, handler: 7 },
+    ]);
+
+    transformCallback.mock.lastCall![0]({ event: 'open-paths', id: 1, payload: [PATH] });
+    expect(handler).toHaveBeenCalledExactlyOnceWith();
 });

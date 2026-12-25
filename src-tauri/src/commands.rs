@@ -10,6 +10,7 @@ use crate::error::AppError;
 use crate::export::{self, ExportOptions};
 use crate::files::{self, Eol, FileDoc};
 use crate::folder::{self, Entry};
+use crate::launch::LaunchPaths;
 use crate::placement;
 use crate::recovery::{self, RecoveryDoc};
 use crate::settings::{self, Settings, WindowBox};
@@ -209,6 +210,11 @@ pub fn recovery_list(dirs: State<'_, Dirs>) -> Vec<RecoveryDoc> {
 #[tauri::command(async)]
 pub fn recovery_remove(dirs: State<'_, Dirs>, id: String) -> Result<(), AppError> {
     recovery::remove(&dirs.recovery, &id)
+}
+
+#[tauri::command(async)]
+pub fn take_launch_paths(launched: State<'_, LaunchPaths>) -> Result<Vec<String>, AppError> {
+    launched.take()
 }
 
 #[tauri::command(async)]

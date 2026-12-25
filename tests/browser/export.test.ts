@@ -790,6 +790,20 @@ describe('üretim sürerken kapatma', () => {
         expect(backend.window.destroy).not.toHaveBeenCalled();
     });
 
+    test('beklerken FreeMD ile açılan dosya kapatmayı geri çeker', async () => {
+        const { backend, launch, release } = await closeWhileExporting();
+
+        launch(OTHER);
+        await expect.poll(exportScreen).toBeNull();
+        await expect.poll(editorText).toBe('başka');
+        expect(notice()).toBeNull();
+        release();
+
+        await expect.poll(() => notice()?.textContent).toContain('PDF kaydedildi');
+        expect(backend.exportFile.mock.calls[0]![0].text).toContain('# Bir');
+        expect(backend.window.destroy).not.toHaveBeenCalled();
+    });
+
     test('beklerken yazılan metin için sorar', async () => {
         const { backend, release } = await closeWhileExporting();
 
@@ -903,6 +917,20 @@ describe('ekrana giriş ve çıkış', () => {
         (radio('Biçim', 'PDF').element() as HTMLElement).focus();
         await walk('{Shift>}{Tab}{/Shift}', button('Editöre dön').element());
         expect(document.querySelector<HTMLElement>('.shell')!.inert).toBe(true);
+    });
+
+    test('FreeMD ile açılan dosya editörde görünür, girilen boşluk kalır', async () => {
+        const { launch } = await openExport();
+
+        await fill('Sol', '33');
+        launch(OTHER);
+        await expect.poll(exportScreen).toBeNull();
+        await expect.poll(editorText).toBe('başka');
+        expect(editor().hasFocus).toBe(true);
+
+        await type(EXPORT_KEYS);
+        await expect.poll(exportScreen).not.toBeNull();
+        expect(boxes()).toEqual([20, 20, 20, 33]);
     });
 
     test('kapatma sorusu bu ekranda da açılır, vazgeçince burada kalınır', async () => {

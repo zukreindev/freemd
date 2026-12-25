@@ -27,6 +27,16 @@
         }
     },
     "bundle": {
-        "icon": ["icons/icon.ico"]
+        "active": true,
+        "targets": ["nsis"],
+        "icon": ["icons/icon.ico"],
+        "fileAssociations": [{ "ext": ["md", "markdown"], "name": "Markdown", "role": "Editor" }],
+        "windows": {
+            "nsis": {
+                "installMode": "currentUser",
+                "languages": ["Turkish"],
+                "installerIcon": "icons/icon.ico"
+            }
+        }
     }
 }

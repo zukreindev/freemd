@@ -11,17 +11,21 @@ export const useClosing = () => {
 
     const unsaved = computed(() => documents.docs.filter(isDirty));
 
+    let isClosing = false;
+
     const closeWindow = async () => {
         if (running.value) {
             documents.notice = { tone: 'info', text: WAITING, actions: [] };
 
             if (!(await running.value)) return;
-            // written while it was waiting
-            if (unsaved.value.length) return requestClose();
         }
 
         // old settings are better than a window that cannot be closed
         await saveSettings().catch(() => null);
+
+        if (!isClosing) return;
+        // written while it was waiting
+        if (unsaved.value.length) return requestClose();
 
         try {
             await backend.window.destroy();
@@ -31,11 +35,18 @@ export const useClosing = () => {
     };
 
     const requestClose = async (): Promise<void> => {
+        isClosing = true;
+
         if (!unsaved.value.length) return closeWindow();
 
         wake();
         isAsking.value = true;
         await backend.window.focus();
+    };
+
+    const cancelClose = () => {
+        isClosing = false;
+        isAsking.value = false;
     };
 
     const saveAndClose = async () => {
@@ -54,5 +65,5 @@ export const useClosing = () => {
         await closeWindow();
     };
 
-    return { isAsking, unsaved, requestClose, saveAndClose, discardAndClose };
+    return { isAsking, unsaved, requestClose, cancelClose, saveAndClose, discardAndClose };
 };

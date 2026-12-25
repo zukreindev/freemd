@@ -86,7 +86,8 @@ const { settings, loadSettings, saveSettings } = useSettings();
 const { quiet, hush, wake } = useQuiet();
 const { openFolder, pickFolder, refreshFolders } = useFolder();
 const { isSidebarOpen, closeOverlay } = useSidebar();
-const { isAsking, unsaved, requestClose, saveAndClose, discardAndClose } = useClosing();
+const { isAsking, unsaved, requestClose, cancelClose, saveAndClose, discardAndClose } =
+    useClosing();
 
 const pane = useTemplateRef('pane');
 
@@ -208,6 +209,20 @@ const openLastFolder = async () => {
     if (lastFolder) await openFolder(lastFolder);
 };
 
+const restore = async () => documents.restore(settings.value, await backend.takeLaunchPaths());
+
+const openLaunched = async () => {
+    const paths = await backend.takeLaunchPaths();
+
+    if (!paths.length) return;
+
+    // who opens a file wants to go on with it, unsaved text is asked for at the next close
+    cancelClose();
+    if (screen.value === 'export') await closeExport();
+    await documents.openAll(paths);
+    handleOpened();
+};
+
 watch(
     () => settings.value.theme,
     (theme) => {
@@ -255,10 +270,13 @@ onMounted(async () => {
     await openLastFolder().catch(() => {
         settings.value.lastFolder = null;
     });
-    await documents.restore(settings.value, []).catch(() => documents.create());
+    await restore().catch(() => documents.create());
     await nextTick();
     pane.value!.focus();
     await backend.window.onCloseRequest(requestClose);
+    await backend.onOpenPaths(openLaunched);
+    // files that came before the page was listening
+    await openLaunched();
     await backend.window.show();
 });
 

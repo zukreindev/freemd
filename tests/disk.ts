@@ -65,6 +65,8 @@ const createWindow = () => {
 export const createDisk = () => {
     const files = new Map<string, DiskFile>();
     const copies = new Map<string, RecoveryDoc>();
+    const launched: string[] = [];
+    let handleOpenPaths = () => {};
 
     // windows finds a file under any spelling, the back end answers with the real one
     const fileAt = (path: string) => files.get(path.toLowerCase());
@@ -101,6 +103,11 @@ export const createDisk = () => {
         return [...entries.values()].sort(
             (a, b) => Number(b.isDir) - Number(a.isDir) || a.name.localeCompare(b.name, 'tr'),
         );
+    };
+
+    const launch = (...paths: string[]) => {
+        launched.push(...paths);
+        handleOpenPaths();
     };
 
     const backend = {
@@ -145,6 +152,10 @@ export const createDisk = () => {
                 `<!doctype html><title>${title}</title><!--${JSON.stringify(options)}--><p>${text}`,
         ),
         exportFile: vi.fn(async (_request: ExportRequest) => {}),
+        takeLaunchPaths: vi.fn(async () => launched.splice(0)),
+        onOpenPaths: vi.fn(async (handler: () => void) => {
+            handleOpenPaths = handler;
+        }),
         window: createWindow(),
     } satisfies Backend;
 
@@ -170,5 +181,5 @@ export const createDisk = () => {
         return () => resolve(null);
     };
 
-    return { files, copies, backend, fileAt, put, remove, read, hold };
+    return { files, copies, backend, fileAt, put, remove, read, hold, launch };
 };

@@ -1,4 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
+import { listen } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 
 export type AppError =
@@ -113,6 +114,8 @@ export interface Backend {
     recoveryRemove(id: string): Promise<void>;
     renderExport(text: string, title: string, options: ExportOptions): Promise<string>;
     exportFile(request: ExportRequest): Promise<void>;
+    takeLaunchPaths(): Promise<string[]>;
+    onOpenPaths(handler: () => void): Promise<void>;
     window: AppWindow;
 }
 
@@ -154,5 +157,9 @@ export const tauriBackend: Backend = {
     recoveryRemove: (id) => invoke('recovery_remove', { id }),
     renderExport: (text, title, options) => invoke('render_export', { text, title, options }),
     exportFile: (request) => invoke('export_file', request),
+    takeLaunchPaths: () => invoke('take_launch_paths'),
+    onOpenPaths: async (handler) => {
+        await listen('open-paths', () => handler());
+    },
     window: tauriWindow,
 };

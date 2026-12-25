@@ -180,6 +180,105 @@ describe('açılış', () => {
     });
 });
 
+describe('FreeMD ile açma', () => {
+    const LAUNCHED = 'D:\\İndirilenler\\Çalışma notu.md';
+    const FILES = { [LAUNCHED]: '# Verilen', [OUTSIDE]: 'dış' };
+
+    test('başlangıçta verilen dosya son dosyanın yerine gelir, son klasör listelenir', async () => {
+        await openNote('metin', {
+            files: FILES,
+            prepare: ({ launch }) => launch(LAUNCHED, OUTSIDE),
+        });
+
+        expect(editorText()).toBe('# Verilen');
+        expect(openDocs()).toEqual(['Çalışma notu.md', 'Dışarıda.md']);
+        expect(treeItem('Not.md')).toBeDefined();
+    });
+
+    test('ikinci açılışın dosyası gösterilir, yazılan metin kaydedilmemiş kalır', async () => {
+        const disk = await openNote('metin', { files: FILES });
+
+        await type('a');
+        disk.launch(LAUNCHED);
+        await expect.poll(editorText).toBe('# Verilen');
+        expect(isEditorFocused()).toBe(true);
+        expect(dirtyDots(treeItem('Not.md'))).toBe(1);
+
+        await userEvent.click(treeItem('Not.md'));
+        await expect.poll(editorText).toBe('ametin');
+    });
+
+    test('dosyasız ikinci açılış hiçbir şeyi değiştirmez', async () => {
+        const disk = await openNote('metin');
+
+        await type('a');
+        await disk.backend.window.close();
+        await expect.poll(() => dialog().open).toBe(true);
+        disk.launch();
+        await expect.poll(() => disk.backend.takeLaunchPaths.mock.calls.length).toBe(3);
+
+        expect(dialog().open).toBe(true);
+        expect(editorText()).toBe('ametin');
+    });
+
+    test('sayfa açılırken gelen dosya kaybolmaz', async () => {
+        await openNote('metin', {
+            files: FILES,
+            prepare: ({ backend, launch, read }) => {
+                backend.readFile.mockImplementationOnce(async (path) => {
+                    launch(LAUNCHED);
+
+                    return read(path);
+                });
+            },
+        });
+
+        expect(editorText()).toBe('# Verilen');
+        expect(openDocs()).toEqual(['Çalışma notu.md']);
+    });
+
+    test('kapatma sorusunu geri çeker, sonra yeniden sorulur', async () => {
+        const disk = await openNote('metin', { files: FILES });
+
+        await type('a');
+        await disk.backend.window.close();
+        await expect.poll(() => dialog().open).toBe(true);
+        disk.launch(LAUNCHED);
+
+        await expect.poll(editorText).toBe('# Verilen');
+        expect(dialog().open).toBe(false);
+        await expect.poll(isEditorFocused).toBe(true);
+        expect(disk.backend.window.destroy).not.toHaveBeenCalled();
+        expect(disk.fileAt(NOTE)!.text).toBe('metin');
+
+        await disk.backend.window.close();
+        await expect.poll(() => dialog().open).toBe(true);
+        expect(dialog().querySelector('li')!.textContent.trim()).toBe('Not.md');
+    });
+
+    test('kapanmadan önce kaydederken açılan dosya pencereyi açık tutar', async () => {
+        const disk = await openNote('metin', { files: FILES });
+
+        await type('a');
+        await disk.backend.window.close();
+        await expect.poll(() => dialog().open).toBe(true);
+
+        const release = disk.hold('saveFile');
+
+        await userEvent.click(button('Kaydet'));
+        disk.launch(LAUNCHED);
+        await expect.poll(editorText).toBe('# Verilen');
+        release();
+
+        await expect.poll(() => disk.fileAt(NOTE)!.text).toBe('ametin');
+        await expect.poll(() => dirtyDots(treeItem('Not.md'))).toBe(0);
+        expect(disk.backend.window.destroy).not.toHaveBeenCalled();
+
+        await disk.backend.window.close();
+        await expect.poll(() => disk.backend.window.destroy.mock.calls.length).toBe(1);
+    });
+});
+
 describe('sessiz mod', () => {
     test('yazınca başlar, fare oynayınca biter', async () => {
         await openNote();

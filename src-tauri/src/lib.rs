@@ -4,19 +4,22 @@ mod error;
 pub mod export;
 mod files;
 mod folder;
+mod launch;
 mod placement;
 mod recovery;
 mod settings;
 
+use std::env;
 use std::path::Path;
 use std::sync::Mutex;
 use std::thread;
 use std::time::Duration;
 
-use tauri::{App, Manager, WebviewWindow};
+use tauri::{App, AppHandle, Emitter, Manager, WebviewWindow};
 
 use access::Access;
 use commands::Dirs;
+use launch::LaunchPaths;
 use recovery::RecoveryDoc;
 use settings::Settings;
 
@@ -25,6 +28,10 @@ const SHOW_AFTER: Duration = Duration::from_secs(5);
 
 pub fn run() -> tauri::Result<()> {
     let app = tauri::Builder::default()
+        // the first plugin, so a second start ends before it touches anything
+        .plugin(tauri_plugin_single_instance::init(|app, args, cwd| {
+            open_again(app, &args, Path::new(&cwd));
+        }))
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             commands::pick_file,
@@ -44,6 +51,7 @@ pub fn run() -> tauri::Result<()> {
             commands::recovery_remove,
             commands::render_export,
             commands::export_file,
+            commands::take_launch_paths,
         ])
         .setup(|app| {
             prepare_window(app);
@@ -55,17 +63,40 @@ pub fn run() -> tauri::Result<()> {
         settings: app.path().app_config_dir()?,
         recovery: app.path().app_local_data_dir()?.join("recovery"),
     };
-    let access = stored_access(
+    let access = Mutex::new(stored_access(
         &settings::load(&dirs.settings),
         &recovery::list_all(&dirs.recovery),
-    );
-    app.manage(Mutex::new(access));
+    ));
+    let launched = LaunchPaths::default();
+    let args: Vec<_> = env::args_os()
+        .map(|arg| arg.to_string_lossy().into_owned())
+        .collect();
+
+    // the window comes up without the files rather than not at all
+    let _ = launched.add(&args, &env::current_dir().unwrap_or_default(), &access);
+
+    app.manage(access);
+    app.manage(launched);
     app.manage(dirs);
 
     // the window opens in run, so its commands always find the stored paths allowed
     app.run(|_, _| {});
 
     Ok(())
+}
+
+fn open_again(app: &AppHandle, args: &[String], cwd: &Path) {
+    let access = app.state::<Mutex<Access>>();
+
+    // the window comes forward even when the files cannot be opened
+    let _ = app.state::<LaunchPaths>().add(args, cwd, &access);
+    // without the paths, the page takes them when it is ready
+    let _ = app.emit("open-paths", ());
+
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.unminimize();
+        let _ = window.set_focus();
+    }
 }
 
 fn prepare_window(app: &App) {
