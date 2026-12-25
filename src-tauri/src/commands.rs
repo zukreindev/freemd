@@ -218,7 +218,11 @@ pub fn take_launch_paths(launched: State<'_, LaunchPaths>) -> Result<Vec<String>
 }
 
 #[tauri::command(async)]
-pub fn render_export(text: String, title: String, options: ExportOptions) -> String {
+pub fn render_export(
+    text: String,
+    title: String,
+    options: ExportOptions,
+) -> Result<String, AppError> {
     export::render(&text, &title, &options)
 }
 
@@ -232,7 +236,7 @@ pub async fn export_file(
     path: String,
 ) -> Result<(), AppError> {
     let path = access.lock()?.check(Path::new(&path))?;
-    let html = export::render(&text, &title, &options);
+    let html = export::render(&text, &title, &options)?;
 
     match options {
         ExportOptions::Pdf(pdf) => export::write_pdf(&app, html, &pdf, &path).await,

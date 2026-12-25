@@ -1,9 +1,12 @@
 mod html;
 mod pdf;
 
+use std::panic::{self, UnwindSafe};
+
 use serde::{Deserialize, Serialize};
 
-pub use html::render;
+use crate::error::AppError;
+
 pub use pdf::write_pdf;
 
 const HTML_PREVIEW: (u16, u16) = (1100, 760);
@@ -93,6 +96,15 @@ pub enum ExportOptions {
     Html(HtmlOptions),
 }
 
+pub fn render(text: &str, title: &str, options: &ExportOptions) -> Result<String, AppError> {
+    caught(|| html::render(text, title, options))
+}
+
+// a command that panics never answers, and the page would wait for it without an end
+fn caught(render: impl FnOnce() -> String + UnwindSafe) -> Result<String, AppError> {
+    panic::catch_unwind(render).map_err(|_| AppError::other("Metin dönüştürülemedi."))
+}
+
 pub fn paper_mm(p: Paper, landscape: bool) -> (u16, u16) {
     let (width, height) = match p {
         Paper::A4 => (210, 297),
@@ -119,5 +131,17 @@ pub fn clamp(m: Margins, options: &ExportOptions) -> Margins {
         right: m.right.min(side),
         bottom: m.bottom.min(end),
         left: m.left.min(side),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_panic_while_rendering_is_an_error() {
+        let result = caught(|| panic!("a"));
+        assert!(matches!(result, Err(AppError::Other { .. })));
+        assert_eq!(caught(|| "a".to_owned()).unwrap(), "a");
     }
 }

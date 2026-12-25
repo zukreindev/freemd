@@ -365,7 +365,7 @@ impl Probe {
     async fn large_document(&mut self) {
         let text = SAMPLE.repeat(1_048_576 / SAMPLE.len() + 1);
         let start = Instant::now();
-        let html = render(&text, TITLE, &read_options(&json!({ "format": "pdf" })));
+        let html = render(&text, TITLE, &read_options(&json!({ "format": "pdf" }))).unwrap();
         println!(
             "     1 MB to HTML: {:.1?}, {} KB",
             start.elapsed(),
@@ -499,7 +499,7 @@ fn read_options(options: &Value) -> ExportOptions {
 
 async fn export(app: &AppHandle, text: &str, options: Value, out: &Path) -> Result<(), String> {
     let options = read_options(&options);
-    let html = render(text, TITLE, &options);
+    let html = render(text, TITLE, &options).unwrap();
     let ExportOptions::Pdf(pdf) = options else {
         unreachable!()
     };
