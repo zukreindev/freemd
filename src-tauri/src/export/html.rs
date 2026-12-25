@@ -182,6 +182,8 @@ fn body(text: &str) -> String {
     options.extension.autolink = true;
     options.extension.front_matter_delimiter = has_front_matter(text).then(|| FENCE.to_owned());
     options.render.escape = true;
+    // the editor does not join the lines of a paragraph either
+    options.render.hardbreaks = true;
 
     let source = text.replace('&', AMPERSAND.encode_utf8(&mut [0; 4]));
     let lines: Vec<&str> = source.lines().collect();
@@ -223,11 +225,23 @@ fn has_front_matter(text: &str) -> bool {
 
 fn adapt<'a>(arena: &'a Arena<'a>, node: Node<'a>, lines: &[&str]) {
     let add = |value: NodeValue| arena.alloc(value.into());
+    let add_lines = |text: &str, place: &dyn Fn(Node<'a>)| {
+        for (index, line) in text.lines().enumerate() {
+            if index > 0 {
+                place(add(NodeValue::LineBreak));
+            }
+            place(add(NodeValue::Text(line.to_owned().into())));
+        }
+    };
     let value = node.data().value.clone();
 
     match value {
         NodeValue::Image(_) => {
-            node.insert_before(add(NodeValue::Text(source_of(node, lines).into())));
+            add_lines(&source_of(node, lines), &|line| node.insert_before(line));
+            node.detach();
+        }
+        NodeValue::HtmlInline(html) if html.contains('\n') => {
+            add_lines(&html, &|line| node.insert_before(line));
             node.detach();
         }
         // the editor strikes through with two tildes only
@@ -246,12 +260,7 @@ fn adapt<'a>(arena: &'a Arena<'a>, node: Node<'a>, lines: &[&str]) {
         }
         NodeValue::HtmlBlock(html) => {
             node.data_mut().value = NodeValue::Paragraph;
-            for (index, line) in html.literal.lines().enumerate() {
-                if index > 0 {
-                    node.append(add(NodeValue::LineBreak));
-                }
-                node.append(add(NodeValue::Text(line.to_owned().into())));
-            }
+            add_lines(&html.literal, &|line| node.append(line));
         }
         NodeValue::CodeBlock(code) => {
             let language = code.info.split_whitespace().next().unwrap_or_default();
@@ -453,6 +462,10 @@ mod tests {
             "{html}"
         );
         assert!(html.contains("<p>&lt;!-- e<br />\nf --&gt;</p>"), "{html}");
+        assert_eq!(
+            body("a <!-- b\nc --> d"),
+            "<p>a &lt;!-- b<br />\nc --&gt; d</p>"
+        );
         assert!(!html.contains("<script"));
     }
 
@@ -499,7 +512,36 @@ mod tests {
             }
         }
         assert_eq!(body("![a & b](c.png)"), "<p>![a &amp; b](c.png)</p>");
-        assert!(body("> ![a\n> b](c.png)").contains("<p>![a\nb](c.png)</p>"));
+        assert!(body("> ![a\n> b](c.png)").contains("<p>![a<br />\nb](c.png)</p>"));
+    }
+
+    #[test]
+    fn line_breaks_inside_a_paragraph_stay() {
+        for (text, html) in [
+            (
+                "Ali\nCad. 5\nİzmir",
+                "<p>Ali<br />\nCad. 5<br />\nİzmir</p>",
+            ),
+            ("a  \nb\\\nc", "<p>a<br />\nb<br />\nc</p>"),
+            ("> a\n> b", "<blockquote>\n<p>a<br />\nb</p>\n</blockquote>"),
+            (
+                "- a\n  b\n- c",
+                "<ul>\n<li>a<br />\nb</li>\n<li>c</li>\n</ul>",
+            ),
+        ] {
+            assert_eq!(body(text), html);
+        }
+        for text in [
+            "a\n\nb",
+            "- a\n- b\n\n  c\n\n1. d\n2. e",
+            "- [x] a\n- [ ] b",
+            "> a\n>\n> b\n\nc",
+            "| a | b |\n|---|---|\n| c | d |",
+            "# a\n## b\nc\n\nd\n---",
+            "```\na\nb\n```\n\n    c\n    d",
+        ] {
+            assert!(!body(text).contains("<br"), "{text}");
+        }
     }
 
     #[test]
@@ -549,6 +591,10 @@ mod tests {
         assert_eq!(
             body("# Ekşi & *Maya*\n\n## A\n\n## A"),
             "<h1 id=\"ekşi--maya\">Ekşi &amp; <em>Maya</em></h1>\n<h2 id=\"a\">A</h2>\n<h2 id=\"a-1\">A</h2>"
+        );
+        assert_eq!(
+            body("# a <b>c</b>"),
+            "<h1 id=\"a-c\">a &lt;b&gt;c&lt;/b&gt;</h1>"
         );
     }
 
