@@ -30,7 +30,6 @@ pub struct Dirs {
 #[serde(rename_all = "camelCase")]
 pub struct Folder {
     path: String,
-    name: String,
 }
 
 #[derive(Deserialize)]
@@ -88,7 +87,6 @@ pub fn pick_folder(
 
     Ok(Some(Folder {
         path: path.display().to_string(),
-        name: files::name_of(&path),
     }))
 }
 

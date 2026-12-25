@@ -17,7 +17,7 @@ export type FileDoc = {
     version: string;
 };
 
-export type Folder = { path: string; name: string };
+export type Folder = { path: string };
 
 export type Entry = { name: string; path: string; isDir: boolean };
 

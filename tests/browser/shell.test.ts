@@ -145,7 +145,7 @@ describe('açılış', () => {
 
         expect(sideBar()).toBeNull();
 
-        backend.pickFolder.mockResolvedValueOnce({ path: FOLDER, name: 'Notlar' });
+        backend.pickFolder.mockResolvedValueOnce({ path: FOLDER });
         await userEvent.click(button(/^Klasör aç Ctrl/));
 
         await expect.poll(sideBar).not.toBeNull();
@@ -488,7 +488,7 @@ describe('kısayollar', () => {
             files: { [NOTE]: 'a', [RECIPE]: 'b' },
         });
 
-        disk.backend.pickFolder.mockResolvedValueOnce({ path: FOLDER, name: 'Notlar' });
+        disk.backend.pickFolder.mockResolvedValueOnce({ path: FOLDER });
         await type('{Control>}{Shift>}o{/Shift}{/Control}');
 
         await expect
@@ -735,7 +735,7 @@ describe('dosya listesi', () => {
     test('klasör yokken sessiz bir satır klasör açtırır', async () => {
         const { backend } = await openNote('metin', { settings: { lastFolder: null } });
 
-        backend.pickFolder.mockResolvedValueOnce({ path: FOLDER, name: 'Notlar' });
+        backend.pickFolder.mockResolvedValueOnce({ path: FOLDER });
         await userEvent.click(button('Klasör aç'));
 
         await expect.poll(titles).toEqual(['Tarifler', 'Başka.md', 'Not.md']);
