@@ -1,8 +1,9 @@
 import type { Documents } from '~/utils/documents';
 
 export const useDocuments = () => {
+    const backend = useBackend();
     const documents = useState<Documents>('documents', () =>
-        createDocuments(tauriBackend, reactive(createDocumentsState())),
+        createDocuments(backend, reactive(createDocumentsState())),
     );
 
     return documents.value;

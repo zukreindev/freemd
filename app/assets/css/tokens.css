@@ -102,11 +102,17 @@
     --string: light-dark(#8a4b08, #e0b67a);
     --accent: light-dark(#2347d9, color-mix(in oklab, #2347d9 52%, white));
     --on-accent: light-dark(#fff, #17181b);
+    --close: #c42b1c;
+    --on-close: #fff;
+    --menu-shadow: 0 16px 48px #0000002e;
+    --overlay-shadow: 0 0 0 1px var(--line), 0 12px 40px #0003;
 
     --font-text: 'Schibsted Grotesk', 'Segoe UI', system-ui, sans-serif;
     --font-code: 'JetBrains Mono', ui-monospace, Consolas, monospace;
 
     --text-size: 17px;
+    --document-font: var(--text-size) / 1.7 var(--font-text);
+    --shell-font: 14px / 1.5 var(--font-text);
     --column-width: 680px;
     --margin-start: 64px;
     --margin-end: 64px;
@@ -137,5 +143,20 @@ body {
     margin: 0;
     background: var(--bg);
     color: var(--ink);
-    font: var(--text-size) / 1.7 var(--font-text);
+    font: var(--document-font);
+}
+
+button {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+}
+
+button:focus-visible {
+    border-radius: 8px;
+    outline: 2px solid var(--accent);
+    outline-offset: -3px;
 }

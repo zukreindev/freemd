@@ -25,10 +25,12 @@ const COPY: RecoveryDoc = {
     version: null,
 };
 
-const invoke = vi.fn(async () => 'yanıt');
+const invoke = vi.fn(async (..._args: unknown[]) => 'yanıt');
 
 beforeEach(() => {
-    vi.stubGlobal('window', { __TAURI_INTERNALS__: { invoke } });
+    const metadata = { currentWindow: { label: 'main' } };
+
+    vi.stubGlobal('window', { __TAURI_INTERNALS__: { invoke, metadata } });
 });
 
 afterEach(() => {
@@ -37,6 +39,10 @@ afterEach(() => {
 });
 
 type Call = (backend: Backend) => Promise<unknown>;
+type WindowCall = 'show' | 'minimize' | 'toggleMaximize' | 'isMaximized' | 'close' | 'destroy';
+
+const toCamelCase = (command: string) =>
+    command.replace(/_(.)/, (_match, letter: string) => letter.toUpperCase()) as WindowCall;
 
 test.each<[string, Call, Record<string, unknown>]>([
     ['pick_file', (backend) => backend.pickFile(), {}],
@@ -66,6 +72,14 @@ test.each<[string, Call, Record<string, unknown>]>([
     ['recovery_write', (backend) => backend.recoveryWrite(COPY), { doc: COPY }],
     ['recovery_list', (backend) => backend.recoveryList(), {}],
     ['recovery_remove', (backend) => backend.recoveryRemove('a-1'), { id: 'a-1' }],
+    ['window_box', (backend) => backend.window.box(), {}],
+    ...['show', 'minimize', 'toggle_maximize', 'is_maximized', 'close', 'destroy'].map(
+        (command): [string, Call, Record<string, unknown>] => [
+            `plugin:window|${command}`,
+            (backend) => backend.window[toCamelCase(command)](),
+            { label: 'main' },
+        ],
+    ),
     [
         'render_export',
         (backend) => backend.renderExport('a', 'Not', { format: 'html', ...HTML }),
@@ -90,4 +104,13 @@ test.each<[string, Call, Record<string, unknown>]>([
 ])('%s komutu adı ve bağımsız değişkenleriyle çağrılır', async (command, call, args) => {
     expect(await call(tauriBackend)).toBe('yanıt');
     expect(invoke).toHaveBeenCalledExactlyOnceWith(command, args, undefined);
+});
+
+test('soru için pencere simge durumundan çıkar ve öne gelir', async () => {
+    await tauriBackend.window.focus();
+
+    expect(invoke.mock.calls.map(([command]) => command)).toEqual([
+        'plugin:window|unminimize',
+        'plugin:window|set_focus',
+    ]);
 });

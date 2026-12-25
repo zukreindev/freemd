@@ -5,6 +5,7 @@ const MARKDOWN_NAME = /\.(?:md|markdown)$/i;
 const COPY_INTERVAL_MS = 2_000;
 
 const CONFLICT = 'Bu dosya dışarıda değişti';
+const MISSING = 'Bu dosya diskte bulunamadı. Kaydedersen yeniden oluşturulur.';
 const TARGET_IS_DIRTY =
     'Bu dosya şu an açık ve kaydedilmemiş değişiklikleri var. Başka bir ad seç.';
 const COPY_FAILED = 'Kurtarma kopyası yazılamadı. Metni kaybetmemek için belgeyi kaydet.';
@@ -91,6 +92,8 @@ const createTurns = () => {
         }
     };
 };
+
+export const withoutExtension = (name: string) => name.replace(MARKDOWN_NAME, '');
 
 export const isDirty = (doc: Doc) => doc.text !== doc.saved || doc.missing;
 
@@ -355,15 +358,18 @@ export const createDocuments = (
             return state.currentId;
         },
         set currentId(id) {
-            state.currentId = id;
+            show(id);
         },
         get notice(): Notice | null {
             const { message, currentId } = state;
+            const doc = find(currentId);
 
             if (message?.owner === currentId) return message.notice;
-            if (!find(currentId)?.conflict) return null;
+            if (doc?.conflict) {
+                return { tone: 'info', text: CONFLICT, actions: conflictActions(currentId) };
+            }
 
-            return { tone: 'info', text: CONFLICT, actions: conflictActions(currentId) };
+            return doc?.missing ? { tone: 'info', text: MISSING, actions: [] } : null;
         },
         set notice(notice) {
             state.message = notice && { owner: state.currentId, notice };

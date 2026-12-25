@@ -1,4 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
+import { getCurrentWindow } from '@tauri-apps/api/window';
 
 export type AppError =
     | { kind: 'notFound' | 'denied' | 'notUtf8' | 'changedOnDisk' | 'notAllowed'; path: string }
@@ -83,6 +84,18 @@ export type Settings = {
     exportHtml: HtmlOptions;
 };
 
+export interface AppWindow {
+    box(): Promise<WindowBox>;
+    show(): Promise<void>;
+    focus(): Promise<void>;
+    minimize(): Promise<void>;
+    toggleMaximize(): Promise<void>;
+    isMaximized(): Promise<boolean>;
+    close(): Promise<void>;
+    destroy(): Promise<void>;
+    onCloseRequest(handler: () => void): Promise<void>;
+}
+
 export interface Backend {
     pickFile(): Promise<FileDoc | null>;
     pickFolder(): Promise<Folder | null>;
@@ -100,7 +113,28 @@ export interface Backend {
     recoveryRemove(id: string): Promise<void>;
     renderExport(text: string, title: string, options: ExportOptions): Promise<string>;
     exportFile(request: ExportRequest): Promise<void>;
+    window: AppWindow;
 }
+
+const tauriWindow: AppWindow = {
+    box: () => invoke('window_box'),
+    show: () => getCurrentWindow().show(),
+    focus: async () => {
+        await getCurrentWindow().unminimize();
+        await getCurrentWindow().setFocus();
+    },
+    minimize: () => getCurrentWindow().minimize(),
+    toggleMaximize: () => getCurrentWindow().toggleMaximize(),
+    isMaximized: () => getCurrentWindow().isMaximized(),
+    close: () => getCurrentWindow().close(),
+    destroy: () => getCurrentWindow().destroy(),
+    onCloseRequest: async (handler) => {
+        await getCurrentWindow().onCloseRequested((event) => {
+            event.preventDefault();
+            handler();
+        });
+    },
+};
 
 export const tauriBackend: Backend = {
     pickFile: () => invoke('pick_file'),
@@ -120,4 +154,5 @@ export const tauriBackend: Backend = {
     recoveryRemove: (id) => invoke('recovery_remove', { id }),
     renderExport: (text, title, options) => invoke('render_export', { text, title, options }),
     exportFile: (request) => invoke('export_file', request),
+    window: tauriWindow,
 };

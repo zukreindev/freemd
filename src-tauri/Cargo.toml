@@ -27,7 +27,10 @@ tempfile = "3"
 two-face = { version = "0.5", default-features = false, features = ["syntect-fancy"] }
 webview2-com = "0.39"
 windows-core = "0.62"
-windows-sys = { version = "0.61", features = ["Win32_Storage_FileSystem"] }
+windows-sys = { version = "0.61", features = [
+    "Win32_Storage_FileSystem",
+    "Win32_UI_WindowsAndMessaging",
+] }
 
 [dev-dependencies]
 lopdf = { version = "0.48", default-features = false }

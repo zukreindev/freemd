@@ -4,18 +4,24 @@ mod error;
 pub mod export;
 mod files;
 mod folder;
+mod placement;
 mod recovery;
 mod settings;
 
 use std::path::Path;
 use std::sync::Mutex;
+use std::thread;
+use std::time::Duration;
 
-use tauri::Manager;
+use tauri::{App, Manager, WebviewWindow};
 
 use access::Access;
 use commands::Dirs;
 use recovery::RecoveryDoc;
 use settings::Settings;
+
+// the page shows the window when it is ready, a page that never gets there must not hide it
+const SHOW_AFTER: Duration = Duration::from_secs(5);
 
 pub fn run() -> tauri::Result<()> {
     let app = tauri::Builder::default()
@@ -32,12 +38,17 @@ pub fn run() -> tauri::Result<()> {
             commands::list_folder,
             commands::load_settings,
             commands::save_settings,
+            commands::window_box,
             commands::recovery_write,
             commands::recovery_list,
             commands::recovery_remove,
             commands::render_export,
             commands::export_file,
         ])
+        .setup(|app| {
+            prepare_window(app);
+            Ok(())
+        })
         .build(tauri::generate_context!())?;
 
     let dirs = Dirs {
@@ -55,6 +66,27 @@ pub fn run() -> tauri::Result<()> {
     app.run(|_, _| {});
 
     Ok(())
+}
+
+fn prepare_window(app: &App) {
+    let Some(window) = app.get_webview_window("main") else {
+        return;
+    };
+    let stored = settings::load(&app.state::<Dirs>().settings).window;
+
+    // the window is usable in any place, so an error only costs the old one
+    let _ = placement::restore(&window, stored.as_ref());
+
+    thread::spawn(move || {
+        thread::sleep(SHOW_AFTER);
+        show_if_hidden(&window);
+    });
+}
+
+fn show_if_hidden(window: &WebviewWindow) {
+    if window.is_visible().is_ok_and(|is_visible| !is_visible) {
+        let _ = window.show();
+    }
 }
 
 fn stored_access(settings: &Settings, copies: &[RecoveryDoc]) -> Access {

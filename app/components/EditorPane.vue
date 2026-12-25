@@ -35,11 +35,13 @@ onBeforeUnmount(() => editor.destroy());
 defineExpose({
     goTo: (pos: number) => editor.goTo(pos),
     focus: () => editor.focus(),
+    forget: (forgottenId: string) => editor.forget(forgottenId),
 });
 </script>
 
 <style scoped>
 .editor-pane {
-    height: 100vh;
+    height: 100%;
+    font: var(--document-font);
 }
 </style>

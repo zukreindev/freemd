@@ -1,67 +1,285 @@
 <template>
-    <main>
-        <EditorPane id="ornek" :text="SAMPLE" @open-link="handleOpenLink" />
-    </main>
+    <div v-if="current" :class="['shell', { 'is-quiet': quiet }]" @mousemove="handleMouseMove">
+        <TitleBar
+            v-model:sidebar-open="isSidebarOpen"
+            class="fading"
+            :name="current.name"
+            :is-unsaved="isDirty(current)"
+            @pick="handlePick"
+            @focusin="wake"
+            @mousedown.prevent
+        />
+        <SideBar
+            v-if="isSidebarOpen"
+            v-model:tab="settings.sidebarTab"
+            class="fading side"
+            @focusin="wake"
+        >
+            <FileList
+                v-if="settings.sidebarTab === 'files'"
+                @opened="handleOpened"
+                @open-folder="run('openFolder')"
+            />
+            <OutlineList
+                v-else
+                :headings="stats.headings"
+                :active="stats.active"
+                @go="handleGoTo"
+            />
+        </SideBar>
+        <NoticeBar v-if="documents.notice" class="notice" :notice="documents.notice" />
+        <main @pointerdown="closeOverlay">
+            <EditorPane
+                :id="current.id"
+                ref="pane"
+                :text="current.text"
+                @change="documents.setText"
+                @stats="stats = $event"
+                @open-link="handleOpenLink"
+                @beforeinput="handleBeforeInput"
+            />
+            <StartHints v-if="!current.path && !current.text" @pick="run" />
+        </main>
+        <StatusBar class="fading status" :words="stats.words" @focusin="wake" @mousedown.prevent />
+        <CloseDialog
+            v-model:open="isAsking"
+            :docs="unsaved"
+            @save="saveAndClose"
+            @discard="discardAndClose"
+        />
+    </div>
 </template>
 
 <script setup lang="ts">
-const SAMPLE = `---
-tarih: 2026-12-23
----
+import type { Stats } from '~/editor/stats';
+import type { Command } from '~/utils/commands';
 
-# Ekşi maya ekmeği
+const SETTINGS_DELAY_MS = 500;
+const TYPED = ['insertText', 'insertCompositionText'];
+const LINK_ERROR = 'Bu bağlantı açılamadı.';
 
-Hamurun işi çoğunlukla **beklemek**. Senin payın yarım saat, gerisi un, su ve *zaman*. Fırını ~~200~~ \`250 °C\` yap, gerisi [tarifte](https://tr.wikipedia.org/wiki/Ekmek).
+const backend = useBackend();
+const documents = useDocuments();
+const { settings, loadSettings, saveSettings } = useSettings();
+const { quiet, hush, wake } = useQuiet();
+const { openFolder, pickFolder, refreshFolders } = useFolder();
+const { isSidebarOpen, closeOverlay } = useSidebar();
+const { isAsking, unsaved, requestClose, saveAndClose, discardAndClose } = useClosing();
 
-## Malzeme
+const pane = useTemplateRef('pane');
 
-| Malzeme         | Gram | Oran |
-| --------------- | ---: | ---: |
-| Ekmeklik un     |  450 |  %90 |
-| Tam buğday unu  |   50 |  %10 |
-| **Su**          |  360 |  %72 |
+const screen = ref<'editor' | 'export'>('editor');
+const stats = ref<Stats>({ words: 0, headings: [], active: null });
 
-### Akşam
+const current = computed(() => documents.docs.find(({ id }) => id === documents.currentId));
 
-- [x] Mayayı besle, iki katına çıkmasını bekle
-- [ ] Mayayı ve tuzu ekle, yarım saat arayla dört kez katla
+let saveTimer: number | undefined;
 
-1. Döküm tencereyi fırında 250 dereceye ısıt
-2. Kapaklı 20, kapaksız 25 dakika pişir
+const focusIfLost = async () => {
+    await nextTick();
 
-- Hamuru şekillendirip sepete al, üstünü nemli bir bezle ört ve buzdolabında en az sekiz, en çok on altı saat beklet
-    - Sepeti pirinç unuyla unla
-        - Pirinç unu hamura yapışmaz
+    if (document.activeElement === document.body) pane.value!.focus();
+};
 
-> Kesmeden önce bir saat bekle.
-> En zor kısmı bu.
+const commands: Record<Command, () => unknown> = {
+    create: () => {
+        documents.create();
+        pane.value!.focus();
+    },
+    openFile: async () => {
+        await documents.openPicked();
+        pane.value!.focus();
+    },
+    openFolder: async () => {
+        if (!(await pickFolder())) return;
 
-> - Alıntı içinde madde
->
-> - İkinci madde
+        settings.value.sidebarTab = 'files';
+        isSidebarOpen.value = true;
+    },
+    save: async () => {
+        if (await documents.save(documents.currentId)) await refreshFolders();
+    },
+    saveAs: async () => {
+        if (await documents.saveAs(documents.currentId)) await refreshFolders();
+    },
+    export: () => {
+        screen.value = 'export';
+    },
+    toggleSidebar: () => {
+        isSidebarOpen.value = !isSidebarOpen.value;
 
-\`\`\`rust
-fn kaydet(yol: &Path, metin: &str) -> io::Result<()> {
-    // Önce geçici dosyaya yaz, sonra yerine taşı. Yarıda kalırsa asıl dosya olduğu gibi kalır.
-    let gecici = yol.with_extension("tmp");
-    fs::write(&gecici, metin)?;
-    fs::rename(gecici, yol)
-}
-\`\`\`
+        return focusIfLost();
+    },
+};
 
-- Madde içinde kod
+const run = (command: Command) => commands[command]();
 
-    \`\`\`sh
-    ls
-    \`\`\`
+const handlePick = (command: Command) => {
+    pane.value!.focus();
+    run(command);
+};
 
-Altı çizili başlık
----
+const handleOpened = () => {
+    closeOverlay();
+    pane.value!.focus();
+};
 
----
+const handleGoTo = (pos: number) => {
+    closeOverlay();
+    pane.value!.goTo(pos);
+};
 
-Son paragraf.
-`;
+const handleOpenLink = async (url: string) => {
+    try {
+        await backend.openLink(url);
+    } catch {
+        documents.notice = { tone: 'error', text: LINK_ERROR, actions: [] };
+    }
+};
 
-const handleOpenLink = (url: string) => window.open(url, '_blank', 'noopener');
+const handleBeforeInput = ({ inputType }: InputEvent) => {
+    if (TYPED.includes(inputType)) hush();
+};
+
+const handleMouseMove = ({ movementX, movementY }: MouseEvent) => {
+    if (movementX || movementY) wake();
+};
+
+const handleKeydown = (event: KeyboardEvent) => {
+    if (!current.value || isAsking.value || event.defaultPrevented) return;
+
+    if (event.key === 'Escape') {
+        closeOverlay();
+        focusIfLost();
+        return;
+    }
+
+    const command = findCommand(event);
+
+    if (!command) return;
+
+    event.preventDefault();
+    if (!event.repeat) run(command);
+};
+
+const openLastFolder = async () => {
+    const { lastFolder } = settings.value;
+
+    if (lastFolder) await openFolder(lastFolder);
+};
+
+watch(
+    () => settings.value.theme,
+    (theme) => {
+        document.documentElement.dataset.theme = theme;
+    },
+    { immediate: true },
+);
+
+watch(
+    () => current.value?.path,
+    (path = null) => {
+        settings.value.lastFile = path;
+    },
+);
+
+watch(
+    () => current.value && JSON.stringify(settings.value),
+    () => {
+        window.clearTimeout(saveTimer);
+        saveTimer = window.setTimeout(() => saveSettings().catch(() => null), SETTINGS_DELAY_MS);
+    },
+);
+
+watch(
+    () => documents.docs.map(({ id }) => id),
+    (ids, oldIds) => {
+        for (const id of oldIds) if (!ids.includes(id)) pane.value?.forget(id);
+    },
+);
+
+// the dialog gives the focus back, but not the caret
+watch(isAsking, (isOpen) => !isOpen && pane.value!.focus(), { flush: 'post' });
+
+useWindowEvent('keydown', handleKeydown);
+useWindowEvent('focus', () => {
+    documents.checkDisk();
+    refreshFolders();
+});
+
+onMounted(async () => {
+    // whatever fails, the window has to come up with a page to write on
+    await loadSettings().catch(() => null);
+    await openLastFolder().catch(() => {
+        settings.value.lastFolder = null;
+    });
+    await documents.restore(settings.value, []).catch(() => documents.create());
+    await nextTick();
+    pane.value!.focus();
+    await backend.window.onCloseRequest(requestClose);
+    await backend.window.show();
+});
+
+onBeforeUnmount(() => window.clearTimeout(saveTimer));
 </script>
+
+<style scoped>
+.shell {
+    position: relative;
+    display: grid;
+    grid-template: var(--titlebar-height) auto minmax(0, 1fr) 44px / auto minmax(0, 1fr);
+    height: 100vh;
+    overflow: hidden;
+    font: var(--shell-font);
+    user-select: none;
+
+    & > * {
+        grid-column: 2;
+    }
+
+    & > .side {
+        grid-area: 1 / 1 / -1;
+    }
+
+    & > .notice {
+        grid-row: 2;
+    }
+
+    & > main {
+        position: relative;
+        grid-row: 3;
+        user-select: text;
+    }
+
+    & > .status {
+        grid-row: 4;
+    }
+}
+
+.fading {
+    transition: opacity 0.5s;
+}
+
+.is-quiet > .fading {
+    opacity: 0;
+}
+
+.is-quiet > .side {
+    opacity: 0.35;
+}
+
+@media (max-width: 720px) {
+    .shell > .side {
+        position: absolute;
+        z-index: 1;
+        inset: 0 auto 0 0;
+        box-shadow: var(--overlay-shadow);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .fading {
+        transition: none;
+    }
+}
+</style>

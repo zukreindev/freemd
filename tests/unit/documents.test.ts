@@ -1,30 +1,13 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import type { Mock } from 'vitest';
 import { computed, reactive } from 'vue';
-import type { AppError, Backend, Eol, FileDoc, RecoveryDoc, Settings } from '~/utils/backend';
+import type { RecoveryDoc } from '~/utils/backend';
 import { createDocuments, createDocumentsState, isDirty } from '~/utils/documents';
 import type { Documents, DocumentsState } from '~/utils/documents';
+import { createDisk, errorOf, SETTINGS } from '../disk';
 
 const NOTE = 'C:\\Notlar\\Not.md';
 const OTHER = 'C:\\Notlar\\Başka.md';
 const THIRD = 'C:\\Notlar\\Üçüncü.md';
-const MARGINS = { top: 20, right: 20, bottom: 20, left: 20 };
-const SETTINGS: Settings = {
-    theme: 'system',
-    lastFolder: null,
-    lastFile: null,
-    sidebarOpen: true,
-    sidebarTab: 'files',
-    window: null,
-    exportPdf: {
-        paper: 'a4',
-        landscape: false,
-        margins: MARGINS,
-        fontPt: 11,
-        pageNumbers: true,
-    },
-    exportHtml: { margins: MARGINS, textWidth: 'medium', fontPx: 17 },
-};
 const CONFLICT = {
     tone: 'info',
     text: 'Bu dosya dışarıda değişti',
@@ -36,95 +19,10 @@ const CONFLICT = {
 const NOT_WRITABLE =
     'Bu dosyaya yazılamıyor. Salt okunur veya başka bir programda açık olabilir. Farklı kaydedebilirsin.';
 const NOT_FOUND = 'Bu dosya bulunamadı. Taşınmış veya silinmiş olabilir.';
-
-type DiskFile = { path: string; text: string; eol: Eol; bom: boolean };
-
-const errorOf = (kind: Exclude<AppError['kind'], 'other'>): AppError => ({ kind, path: '' });
-
-const versionOf = ({ text, eol, bom }: Omit<DiskFile, 'path'>) => `${eol} ${bom} ${text}`;
-
-const unused = () => Promise.reject(new Error('unused command'));
-
-const createDisk = () => {
-    const files = new Map<string, DiskFile>();
-    const copies = new Map<string, RecoveryDoc>();
-
-    // windows finds a file under any spelling, the back end answers with the real one
-    const fileAt = (path: string) => files.get(path.toLowerCase());
-
-    const put = (path: string, text: string, { eol = 'lf' as Eol, bom = false } = {}) => {
-        files.set(path.toLowerCase(), { path, text, eol, bom });
-    };
-
-    const remove = (path: string) => {
-        files.delete(path.toLowerCase());
-    };
-
-    const read = (path: string): FileDoc => {
-        const file = fileAt(path);
-
-        if (!file) throw errorOf('notFound');
-
-        return { ...file, name: file.path.split('\\').at(-1)!, version: versionOf(file) };
-    };
-
-    const backend = {
-        pickFile: vi.fn(async (): Promise<FileDoc | null> => null),
-        pickFolder: unused,
-        pickSavePath: vi.fn(
-            async (..._args: Parameters<Backend['pickSavePath']>): Promise<string | null> => null,
-        ),
-        readFile: vi.fn(async (path: string) => read(path)),
-        fileVersion: vi.fn(async (path: string) => {
-            const file = fileAt(path);
-
-            return file ? versionOf(file) : null;
-        }),
-        saveFile: vi.fn(
-            async ({ path, text, eol, bom, expected }: Parameters<Backend['saveFile']>[0]) => {
-                const file = fileAt(path);
-
-                if (expected !== null && (!file || versionOf(file) !== expected)) {
-                    throw errorOf('changedOnDisk');
-                }
-
-                put(file?.path ?? path, text, { eol, bom });
-
-                return versionOf({ text, eol, bom });
-            },
-        ),
-        openLink: unused,
-        reveal: unused,
-        listFolder: unused,
-        loadSettings: unused,
-        saveSettings: unused,
-        recoveryWrite: vi.fn(async (doc: RecoveryDoc) => {
-            copies.set(doc.id, doc);
-        }),
-        recoveryList: vi.fn(async () => [...copies.values()]),
-        recoveryRemove: vi.fn(async (id: string) => {
-            copies.delete(id);
-        }),
-        renderExport: unused,
-        exportFile: unused,
-    } satisfies Backend;
-
-    const hold = (
-        command: 'pickSavePath' | 'readFile' | 'fileVersion' | 'saveFile' | 'recoveryWrite',
-    ) => {
-        const mock = backend[command] as Mock<(...args: unknown[]) => Promise<unknown>>;
-        const { promise, resolve } = Promise.withResolvers<null>();
-
-        mock.mockImplementationOnce(async (...args) => {
-            await promise;
-
-            return mock.getMockImplementation()!(...args);
-        });
-
-        return () => resolve(null);
-    };
-
-    return { files, copies, backend, fileAt, put, remove, read, hold };
+const MISSING = {
+    tone: 'info',
+    text: 'Bu dosya diskte bulunamadı. Kaydedersen yeniden oluşturulur.',
+    actions: [],
 };
 
 const setup = (state?: DocumentsState) => {
@@ -244,6 +142,15 @@ describe('açma', () => {
         put(NOTE, 'a');
         documents.create();
         await documents.open(NOTE);
+
+        expect(namesOf(documents)).toEqual(['Not.md']);
+    });
+
+    test('dokunulmamış boş belge başka açık belgeye geçince listeden çıkar', async () => {
+        const { documents, doc } = await openNote();
+
+        documents.create();
+        documents.currentId = doc.id;
 
         expect(namesOf(documents)).toEqual(['Not.md']);
     });
@@ -945,7 +852,35 @@ describe('silinen dosya', () => {
 
         expect(doc).toMatchObject({ text: 'a', missing: true, conflict: false });
         expect(isDirty(doc)).toBe(true);
+        expect(documents.notice).toEqual(MISSING);
+    });
+
+    test('uyarı yalnızca kendi belgesindedir ve dosya geri gelince kalkar', async () => {
+        const { documents, remove, put } = await openNote();
+        const { currentId } = documents;
+
+        remove(NOTE);
+        await documents.checkDisk();
+        documents.create();
         expect(documents.notice).toBeNull();
+
+        documents.currentId = currentId;
+        expect(documents.notice).toEqual(MISSING);
+
+        put(NOTE, 'a');
+        await documents.checkDisk();
+        expect(documents.notice).toBeNull();
+    });
+
+    test('uyarı, kaydetme hatasının yerine geçmez', async () => {
+        const { documents, backend, remove, doc } = await openNote();
+
+        remove(NOTE);
+        await documents.checkDisk();
+        backend.saveFile.mockRejectedValueOnce(errorOf('denied'));
+        await documents.save(doc.id);
+
+        expect(documents.notice).toMatchObject({ tone: 'error', text: NOT_WRITABLE });
     });
 
     test('kaydetmek dosyayı yeniden yazar', async () => {
@@ -968,8 +903,9 @@ describe('silinen dosya', () => {
 
         expect(await documents.save(doc.id)).toBe(false);
         expect(doc).toMatchObject({ text: 'b', missing: true, conflict: false });
-        expect(documents.notice).toBeNull();
+        expect(documents.notice).toEqual(MISSING);
         expect(await documents.save(doc.id)).toBe(true);
+        expect(documents.notice).toBeNull();
     });
 
     test('yerine gelen başka dosyanın üstüne yazılmaz', async () => {

@@ -10,8 +10,9 @@ use crate::error::AppError;
 use crate::export::{self, ExportOptions};
 use crate::files::{self, Eol, FileDoc};
 use crate::folder::{self, Entry};
+use crate::placement;
 use crate::recovery::{self, RecoveryDoc};
-use crate::settings::{self, Settings};
+use crate::settings::{self, Settings, WindowBox};
 
 const MARKDOWN: (&str, &[&str]) = ("Markdown", &folder::EXTENSIONS);
 
@@ -181,6 +182,11 @@ pub fn save_settings(
     let access = access.lock()?;
 
     settings::store(&dirs.settings, &settings.checked(&access))
+}
+
+#[tauri::command(async)]
+pub fn window_box(window: WebviewWindow) -> Result<WindowBox, AppError> {
+    placement::read(&window)
 }
 
 #[tauri::command(async)]
