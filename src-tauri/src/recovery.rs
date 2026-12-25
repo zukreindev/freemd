@@ -21,11 +21,11 @@ pub struct RecoveryDoc {
 }
 
 impl RecoveryDoc {
-    pub fn checked(self, access: &Access) -> Result<Self, AppError> {
-        Ok(Self {
-            path: access.check_stored(self.path)?,
+    pub fn checked(self, access: &Access) -> Self {
+        Self {
+            path: access.check_stored(self.path),
             ..self
-        })
+        }
     }
 }
 
@@ -197,16 +197,12 @@ mod tests {
             path: Some(root.join(name).display().to_string()),
             ..doc("a")
         };
-        assert_eq!(at("NOT.md").checked(&access).unwrap(), at("Not.md"));
-        assert!(matches!(
-            at("gizli.md").checked(&access),
-            Err(AppError::NotAllowed { .. })
-        ));
-
-        let untitled = RecoveryDoc {
+        let untitled = || RecoveryDoc {
             path: None,
             ..doc("a")
         };
-        assert!(untitled.checked(&access).is_ok());
+        assert_eq!(at("NOT.md").checked(&access), at("Not.md"));
+        assert_eq!(at("gizli.md").checked(&access), untitled());
+        assert_eq!(untitled().checked(&access), untitled());
     }
 }

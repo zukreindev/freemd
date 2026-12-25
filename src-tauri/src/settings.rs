@@ -66,12 +66,12 @@ impl Default for Settings {
 }
 
 impl Settings {
-    pub fn checked(self, access: &Access) -> Result<Self, AppError> {
-        Ok(Self {
-            last_folder: access.check_stored(self.last_folder)?,
-            last_file: access.check_stored(self.last_file)?,
+    pub fn checked(self, access: &Access) -> Self {
+        Self {
+            last_folder: access.check_stored(self.last_folder),
+            last_file: access.check_stored(self.last_file),
             ..self
-        })
+        }
     }
 }
 
@@ -205,29 +205,26 @@ mod tests {
         let settings = |folder: Option<&str>, file: Option<&str>| Settings {
             last_folder: folder.map(|name| root.join(name).display().to_string()),
             last_file: file.map(|name| root.join(name).display().to_string()),
+            theme: Theme::Dark,
             ..Settings::default()
         };
-        assert_eq!(
-            settings(None, None).checked(&access).unwrap(),
-            Settings::default()
-        );
-        assert_eq!(
-            settings(Some("klasor\\..\\KLASOR"), Some("klasor\\not.md"))
-                .checked(&access)
-                .unwrap(),
-            settings(Some("Klasor"), Some("Klasor\\Not.md"))
-        );
-
-        for (folder, file) in [
-            (Some(""), None),
-            (Some("C:\\"), Some("Klasor\\Not.md")),
-            (Some("Klasor"), Some("gizli.md")),
-            (Some("Klasor"), Some("Klasor\\..\\gizli.md")),
+        let (folder, file) = (Some("Klasor"), Some("Klasor\\Not.md"));
+        for (sent, stored) in [
+            ((None, None), (None, None)),
+            (
+                (Some("klasor\\..\\KLASOR"), Some("klasor\\not.md")),
+                (folder, file),
+            ),
+            ((Some(""), None), (None, None)),
+            ((Some("yok"), file), (None, file)),
+            ((Some("C:\\"), file), (None, file)),
+            ((folder, Some("gizli.md")), (folder, None)),
+            ((folder, Some("Klasor\\..\\gizli.md")), (folder, None)),
         ] {
-            assert!(matches!(
-                settings(folder, file).checked(&access),
-                Err(AppError::NotAllowed { .. })
-            ));
+            assert_eq!(
+                settings(sent.0, sent.1).checked(&access),
+                settings(stored.0, stored.1)
+            );
         }
     }
 }

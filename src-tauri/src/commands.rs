@@ -178,9 +178,8 @@ pub fn save_settings(
 ) -> Result<(), AppError> {
     // held until the file is in place, two replaces of one file disturb each other
     let access = access.lock()?;
-    let settings = settings.checked(&access)?;
 
-    settings::store(&dirs.settings, &settings)
+    settings::store(&dirs.settings, &settings.checked(&access))
 }
 
 #[tauri::command(async)]
@@ -191,9 +190,8 @@ pub fn recovery_write(
 ) -> Result<(), AppError> {
     // held for the same reason as in save_settings
     let access = access.lock()?;
-    let doc = doc.checked(&access)?;
 
-    recovery::write(&dirs.recovery, &doc)
+    recovery::write(&dirs.recovery, &doc.checked(&access))
 }
 
 #[tauri::command(async)]

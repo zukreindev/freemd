@@ -36,9 +36,11 @@ impl Access {
             .ok_or_else(|| not_allowed(p.display().to_string()))
     }
 
-    pub fn check_stored(&self, path: Option<String>) -> Result<Option<String>, AppError> {
-        path.map(|p| Ok(self.check(Path::new(&p))?.display().to_string()))
-            .transpose()
+    // stored paths are allowed at the next start, so a refused one must not reach the disk
+    pub fn check_stored(&self, path: Option<String>) -> Option<String> {
+        let path = self.check(Path::new(&path?)).ok()?;
+
+        Some(path.display().to_string())
     }
 
     fn covers(&self, path: &Path) -> bool {
