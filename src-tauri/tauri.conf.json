@@ -31,7 +31,14 @@
         "targets": ["nsis"],
         "icon": ["icons/icon.ico"],
         "resources": ["THIRD-PARTY-NOTICES.txt"],
-        "fileAssociations": [{ "ext": ["md", "markdown"], "name": "Markdown", "role": "Editor" }],
+        "fileAssociations": [
+            {
+                "ext": ["md", "markdown"],
+                "name": "FreeMD.Markdown",
+                "description": "Markdown",
+                "role": "Editor"
+            }
+        ],
         "windows": {
             "nsis": {
                 "installMode": "currentUser",
