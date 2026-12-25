@@ -464,11 +464,14 @@ describe('önizleme', () => {
             [704 * 8, 1032 * 8],
         ]);
 
+        expect(frame()!.srcdoc).toContain('width:round(12.5vw,1px)');
+
         await choose('Biçim', 'HTML');
         await expect.poll(sizes).toEqual([
             [1100 - 96, 760 - 96],
             [1100 - 96, 760 - 96],
         ]);
+        expect(frame()!.srcdoc).not.toContain('12.5vw');
     });
 
     test('biçim değişince eski sayfa yenisi gelene kadar kendi ölçüsünde kalır', async () => {

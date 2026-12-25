@@ -133,8 +133,6 @@ pub fn render(text: &str, title: &str, options: &ExportOptions) -> String {
     )
 }
 
-// on a screen it is the preview, columns break like pages do. its frame is 8 times as large as the
-// text area: a frame can be a pixel off on a scaled display, and one pixel breaks other lines
 fn pdf_page(options: &PdfOptions, margins: Margins) -> String {
     let (width, height) = paper_mm(options.paper, options.landscape);
     let margins = sides(margins, "mm");
@@ -148,9 +146,7 @@ fn pdf_page(options: &PdfOptions, margins: Margins) -> String {
     format!(
         ":root{{--text-size:{size}pt}}\
          pre{{white-space:pre-wrap;overflow:visible}}\
-         @page{{size:{width}mm {height}mm;margin:{margins};{number}}}\
-         @media screen{{body{{width:round(12.5vw,1px);height:round(12.5vh,1px);\
-         columns:1;column-fill:auto}}}}"
+         @page{{size:{width}mm {height}mm;margin:{margins};{number}}}"
     )
 }
 
@@ -688,9 +684,7 @@ mod tests {
         assert!(pdf.contains("size:210mm 148mm;margin:10mm 20mm 30mm 40mm"));
         assert!(!pdf.contains("padding:10mm"));
         assert!(pdf.contains("pre{white-space:pre-wrap;overflow:visible}"));
-        assert!(
-            pdf.contains("@media screen{body{width:round(12.5vw,1px);height:round(12.5vh,1px)")
-        );
+        assert!(!pdf.contains("@media screen"));
         assert!(pdf.contains("--text-size:11pt"));
         assert!(pdf.contains("counter(page)"));
 
