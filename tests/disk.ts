@@ -126,7 +126,7 @@ export const createDisk = () => {
             async ({ path, text, eol, bom, expected }: Parameters<Backend['saveFile']>[0]) => {
                 const file = fileAt(path);
 
-                if (expected !== null && (!file || versionOf(file) !== expected)) {
+                if (expected !== null && (file ? versionOf(file) : '') !== expected) {
                     throw errorOf('changedOnDisk');
                 }
 

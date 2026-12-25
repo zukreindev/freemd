@@ -6,6 +6,8 @@ const MARKDOWN_NAME = /\.(?:md|markdown)$/i;
 const FORBIDDEN_IN_NAMES = /[\\/:*?"<>|]|(?!\s)\p{Cc}/gu;
 // the save dialog refuses names over 255 units, a letter may take two of them
 const NAME_LENGTH = 100;
+// the version of a file that must not exist yet
+const NO_FILE = '';
 const COPY_INTERVAL_MS = 2_000;
 
 const CONFLICT = 'Bu dosya dışarıda değişti';
@@ -304,9 +306,11 @@ export const createDocuments = (
         if (doc.conflict) return false;
 
         try {
-            const expected = doc.missing ? await backend.fileVersion(doc.path) : doc.version;
+            const expected = doc.missing
+                ? ((await backend.fileVersion(doc.path)) ?? NO_FILE)
+                : doc.version;
 
-            if (expected === null || expected === doc.version) {
+            if (expected === NO_FILE || expected === doc.version) {
                 await write(doc, doc.path, expected);
                 return true;
             }

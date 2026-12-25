@@ -913,7 +913,7 @@ describe('silinen dosya', () => {
         await documents.checkDisk();
 
         expect(await documents.save(doc.id)).toBe(true);
-        expect(backend.saveFile.mock.lastCall![0].expected).toBeNull();
+        expect(backend.saveFile.mock.lastCall![0].expected).toBe('');
         expect(fileAt(NOTE)!.text).toBe('a');
         expect(doc.missing).toBe(false);
         expect(isDirty(doc)).toBe(false);
@@ -947,6 +947,25 @@ describe('silinen dosya', () => {
         await documents.resolve(doc.id, 'mine');
         expect(await documents.save(doc.id)).toBe(true);
         expect(fileAt(NOTE)!.text).toBe('a');
+    });
+
+    test('tam yazılırken yerine gelen dosyanın üstüne yazılmaz', async () => {
+        const { documents, backend, remove, put, hold, fileAt, doc } = await openNote();
+
+        remove(NOTE);
+        await documents.checkDisk();
+
+        const release = hold('saveFile');
+        const saving = documents.save(doc.id);
+
+        await vi.waitFor(() => expect(backend.saveFile).toHaveBeenCalled());
+        put(NOTE, 'c');
+        release();
+
+        expect(await saving).toBe(false);
+        expect(fileAt(NOTE)!.text).toBe('c');
+        expect(doc).toMatchObject({ text: 'a', conflict: true });
+        expect(documents.notice).toEqual(CONFLICT);
     });
 
     test('yerine gelen başka dosya bellekteki metni sessizce silmez', async () => {

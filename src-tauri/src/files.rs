@@ -73,7 +73,10 @@ pub fn save(
     file.write_all(&bytes).map_err(AppError::at(path))?;
     file.sync_all().map_err(AppError::at(path))?;
 
-    if expected.is_some() && version(path)?.as_deref() != expected {
+    // an empty version is the one of a file that does not exist
+    if let Some(expected) = expected
+        && version(path)?.unwrap_or_default() != expected
+    {
         return Err(AppError::ChangedOnDisk {
             path: path.display().to_string(),
         });
@@ -315,6 +318,19 @@ mod tests {
         save(&new, "b\n", Eol::Crlf, true, None).unwrap();
         assert_eq!(fs::read(&new).unwrap(), b"\xEF\xBB\xBFb\r\n");
         assert_eq!(names(&d), ["Not.md", "Yeni.md"]);
+    }
+
+    #[test]
+    fn empty_version_only_creates() {
+        let (d, p) = file(b"disk\n");
+        let result = save(&p, "mine\n", Eol::Lf, false, Some(""));
+        assert!(matches!(result, Err(AppError::ChangedOnDisk { .. })));
+        assert_eq!(fs::read(&p).unwrap(), b"disk\n");
+        assert_eq!(names(&d), ["Not.md"]);
+
+        fs::remove_file(&p).unwrap();
+        save(&p, "mine\n", Eol::Lf, false, Some("")).unwrap();
+        assert_eq!(fs::read(&p).unwrap(), b"mine\n");
     }
 
     #[test]
