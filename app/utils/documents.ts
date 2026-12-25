@@ -12,6 +12,8 @@ const CONFLICT = 'Bu dosya dışarıda değişti';
 const MISSING = 'Bu dosya diskte bulunamadı. Kaydedersen yeniden oluşturulur.';
 const TARGET_IS_DIRTY =
     'Bu dosya şu an açık ve kaydedilmemiş değişiklikleri var. Başka bir ad seç.';
+const RECOVERED =
+    'Kaydedilmemiş metin geri getirildi. Kenar çubuğundaki Dosyalar listesinde duruyor.';
 const COPY_FAILED = 'Kurtarma kopyası yazılamadı. Metni kaybetmemek için belgeyi kaydet.';
 const OPEN_ERRORS: ErrorTexts = {
     notFound: 'Bu dosya bulunamadı. Taşınmış veya silinmiş olabilir.',
@@ -484,7 +486,14 @@ export const createDocuments = (
 
             show(opened[0] ?? state.docs[0]?.id ?? add());
 
-            if (failure) report(state.currentId, failure);
+            const { id: owner, conflict, missing } = find(state.currentId)!;
+            const isHidden = state.docs.some((doc) => doc.id !== owner && isDirty(doc));
+
+            if (failure) {
+                report(owner, failure);
+            } else if (isHidden && !conflict && !missing) {
+                state.message = { owner, notice: { tone: 'info', text: RECOVERED, actions: [] } };
+            }
         },
     };
 };

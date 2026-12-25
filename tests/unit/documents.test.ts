@@ -24,6 +24,11 @@ const MISSING = {
     text: 'Bu dosya diskte bulunamadı. Kaydedersen yeniden oluşturulur.',
     actions: [],
 };
+const RECOVERED = {
+    tone: 'info',
+    text: 'Kaydedilmemiş metin geri getirildi. Kenar çubuğundaki Dosyalar listesinde duruyor.',
+    actions: [],
+};
 
 const setup = (state?: DocumentsState) => {
     const disk = createDisk();
@@ -1501,6 +1506,44 @@ describe('açılış', () => {
         });
         expect(copies.size).toBe(2);
         expect(await documents.save('kopya-1')).toBe(true);
+    });
+
+    test('gösterilmeyen kopya söylenir', async () => {
+        const { documents, copies, put } = setup();
+
+        put(OTHER, 'a');
+        copies.set('kopya-1', copyOf({ path: null, name: 'Adsız' }));
+        await documents.restore(SETTINGS, [OTHER]);
+
+        expect(currentOf(documents).path).toBe(OTHER);
+        expect(documents.notice).toEqual(RECOVERED);
+    });
+
+    test('gösterilen kopya ayrıca söylenmez', async () => {
+        const { documents, copies } = setup();
+
+        copies.set('kopya-1', copyOf({ path: null, name: 'Adsız' }));
+        await documents.restore(SETTINGS, []);
+
+        expect(documents.currentId).toBe('kopya-1');
+        expect(documents.notice).toBeNull();
+    });
+
+    test('gösterilmeyen kopya, hatanın ve çakışmanın yerine geçmez', async () => {
+        const { documents, copies, put } = setup();
+
+        put(NOTE, 'c');
+        copies.set('kopya-1', copyOf());
+        copies.set('kopya-2', copyOf({ id: 'kopya-2', path: null, name: 'Adsız' }));
+        await documents.restore(SETTINGS, []);
+        expect(documents.notice).toEqual(CONFLICT);
+
+        const other = setup();
+
+        other.put(OTHER, 'a');
+        other.copies.set('kopya-1', copyOf({ path: null, name: 'Adsız' }));
+        await other.documents.restore(SETTINGS, [THIRD, OTHER]);
+        expect(other.documents.notice).toMatchObject({ tone: 'error', text: NOT_FOUND });
     });
 
     test('son dosya kopyaların önünde gösterilir ve ikinci kez açılmaz', async () => {
