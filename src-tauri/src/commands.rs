@@ -2,11 +2,12 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
-use tauri::{State, WebviewWindow};
+use tauri::{AppHandle, State, WebviewWindow};
 use tauri_plugin_dialog::{DialogExt, FilePath};
 
 use crate::access::{Access, check_link};
 use crate::error::AppError;
+use crate::export::{self, ExportOptions};
 use crate::files::{self, Eol, FileDoc};
 use crate::folder::{self, Entry};
 use crate::recovery::{self, RecoveryDoc};
@@ -202,4 +203,27 @@ pub fn recovery_list(dirs: State<'_, Dirs>) -> Vec<RecoveryDoc> {
 #[tauri::command(async)]
 pub fn recovery_remove(dirs: State<'_, Dirs>, id: String) -> Result<(), AppError> {
     recovery::remove(&dirs.recovery, &id)
+}
+
+#[tauri::command(async)]
+pub fn render_export(text: String, title: String, options: ExportOptions) -> String {
+    export::render(&text, &title, &options)
+}
+
+#[tauri::command]
+pub async fn export_file(
+    app: AppHandle,
+    access: State<'_, Mutex<Access>>,
+    text: String,
+    title: String,
+    options: ExportOptions,
+    path: String,
+) -> Result<(), AppError> {
+    let path = access.lock()?.check(Path::new(&path))?;
+    let html = export::render(&text, &title, &options);
+
+    match options {
+        ExportOptions::Pdf(pdf) => export::write_pdf(&app, html, &pdf, &path).await,
+        ExportOptions::Html(_) => files::save(&path, &html, Eol::Lf, false, None).map(drop),
+    }
 }

@@ -6,7 +6,7 @@ use std::ptr;
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use tempfile::NamedTempFile;
+use tempfile::{NamedTempFile, TempPath};
 use windows_sys::Win32::Storage::FileSystem::ReplaceFileW;
 
 use crate::error::AppError;
@@ -66,8 +66,7 @@ pub fn save(
     expected: Option<&str>,
 ) -> Result<String, AppError> {
     let bytes = encode(text, eol, bom);
-    let folder = path.parent().unwrap_or(path);
-    let mut temp = NamedTempFile::new_in(folder).map_err(AppError::at(path))?;
+    let mut temp = temp_beside(path)?;
 
     temp.write_all(&bytes).map_err(AppError::at(path))?;
     temp.as_file().sync_all().map_err(AppError::at(path))?;
@@ -78,16 +77,25 @@ pub fn save(
         });
     }
 
-    let temp = temp.into_temp_path();
+    put(path, temp.into_temp_path())?;
+
+    Ok(digest(&bytes))
+}
+
+pub fn temp_beside(path: &Path) -> Result<NamedTempFile, AppError> {
+    let folder = path.parent().unwrap_or(path);
+
+    NamedTempFile::new_in(folder).map_err(AppError::at(path))
+}
+
+pub fn put(path: &Path, temp: TempPath) -> Result<(), AppError> {
     match replace(path, &temp) {
         Err(error) if error.kind() == ErrorKind::NotFound => {
             temp.persist(path).map_err(|failed| failed.error)
         }
         replaced => replaced,
     }
-    .map_err(AppError::at(path))?;
-
-    Ok(digest(&bytes))
+    .map_err(AppError::at(path))
 }
 
 pub fn name_of(path: &Path) -> String {

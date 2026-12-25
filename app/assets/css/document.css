@@ -1,0 +1,237 @@
+/* the exported page, in the colors and fonts of tokens.css */
+body {
+    line-height: 1.6;
+    overflow-wrap: break-word;
+    print-color-adjust: exact;
+}
+
+main {
+    margin-inline: auto;
+}
+
+main > :first-child {
+    margin-top: 0;
+}
+
+:is(main, blockquote, li) > :last-child {
+    margin-bottom: 0;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+    margin: 1.2em 0 0.2em;
+    font-size: 1em;
+    font-weight: 700;
+    line-height: 1.3;
+    break-after: avoid;
+}
+
+h1 {
+    margin: 0 0 0.35em;
+    font-size: 2.2em;
+    font-weight: 750;
+    line-height: 1.12;
+    letter-spacing: -0.025em;
+}
+
+h2 {
+    margin-bottom: 0.3em;
+    font-size: 1.4em;
+}
+
+h3 {
+    font-size: 1.15em;
+}
+
+p {
+    margin: 0 0 0.8em;
+}
+
+strong {
+    font-weight: 700;
+}
+
+:is(h1, h2, h3, h4, h5, h6) strong {
+    font-weight: inherit;
+}
+
+del,
+.done {
+    text-decoration: line-through 1px;
+}
+
+.done {
+    color: var(--mute);
+}
+
+a {
+    color: var(--accent);
+    text-underline-offset: 3px;
+}
+
+ul,
+ol {
+    margin: 0 0 0.8em;
+    padding-left: 1.3em;
+}
+
+/* room for two digits, a number must not leave a page without margins */
+ol {
+    padding-left: 1.8em;
+}
+
+li {
+    margin-bottom: 0.3em;
+}
+
+li > :is(ul, ol) {
+    margin-top: 0.3em;
+}
+
+li:has(> input) {
+    position: relative;
+    list-style: none;
+}
+
+input {
+    appearance: none;
+    box-sizing: border-box;
+    position: absolute;
+    top: 0.3em;
+    left: -1.3em;
+    width: 1em;
+    height: 1em;
+    margin: 0;
+    border: 1.5px solid var(--mute);
+    border-radius: 0.3em;
+    font: inherit;
+}
+
+input:checked {
+    border-color: var(--accent);
+    background: var(--accent);
+}
+
+input:checked::after {
+    content: '';
+    position: absolute;
+    inset: 0.08em 0.28em 0.22em;
+    border: solid var(--on-accent);
+    border-width: 0 2px 2px 0;
+    rotate: 45deg;
+}
+
+blockquote {
+    margin: 1.1em 0;
+    font-size: 1.12em;
+    font-weight: 500;
+}
+
+blockquote blockquote {
+    margin-left: 1.3em;
+    font-size: 1em;
+}
+
+hr {
+    height: 1px;
+    margin: 1.6em 0;
+    border: 0;
+    background: var(--line);
+}
+
+pre,
+code {
+    background: var(--wash);
+    font-family: var(--font-code);
+    font-variant-ligatures: none;
+}
+
+pre {
+    margin: 1.2em 0;
+    padding: 16px 20px;
+    overflow-x: auto;
+    border-radius: 10px;
+    font-size: 0.86em;
+    font-weight: 400;
+    line-height: 1.75;
+}
+
+code {
+    padding: 0.15em 0.4em;
+    border-radius: 5px;
+    font-size: 0.88em;
+}
+
+pre code {
+    padding: 0;
+    font-size: inherit;
+}
+
+.keyword {
+    color: var(--accent);
+}
+
+.string {
+    color: var(--string);
+}
+
+.comment {
+    color: var(--mute);
+}
+
+table {
+    width: 100%;
+    margin: 0 0 1.2em;
+    border-spacing: 0;
+    font-variant-numeric: tabular-nums;
+}
+
+tr {
+    break-inside: avoid;
+}
+
+.long {
+    overflow-wrap: anywhere;
+}
+
+th,
+td {
+    padding: 0.42em 0;
+    border-bottom: 1px solid var(--line);
+    font-weight: 400;
+    vertical-align: baseline;
+}
+
+:is(th, td) + :is(th, td) {
+    padding-left: 1em;
+}
+
+th {
+    border-color: var(--mute);
+    color: var(--mute);
+    font-size: 0.86em;
+}
+
+th:not([align]) {
+    text-align: left;
+}
+
+/* names next to numbers, any other table shares the width by content */
+th:first-child:has(+ [align='right']) {
+    width: 50%;
+}
+
+tbody tr:last-child > td {
+    border-bottom: 0;
+}
+
+@page {
+    @bottom-center {
+        color: var(--mute);
+        font: 13px / 1 var(--font-text);
+    }
+}

@@ -1,7 +1,7 @@
 mod access;
 mod commands;
 mod error;
-mod export;
+pub mod export;
 mod files;
 mod folder;
 mod recovery;
@@ -35,6 +35,8 @@ pub fn run() -> tauri::Result<()> {
             commands::recovery_write,
             commands::recovery_list,
             commands::recovery_remove,
+            commands::render_export,
+            commands::export_file,
         ])
         .build(tauri::generate_context!())?;
 

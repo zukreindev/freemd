@@ -1,6 +1,14 @@
+mod html;
+mod pdf;
+
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Default, Deserialize, PartialEq, Serialize)]
+pub use html::render;
+pub use pdf::write_pdf;
+
+const HTML_PREVIEW: (u16, u16) = (1100, 760);
+
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Serialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Margins {
     pub top: u16,
@@ -20,7 +28,7 @@ impl Margins {
     }
 }
 
-#[derive(Debug, Default, Deserialize, PartialEq, Serialize)]
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Paper {
     #[default]
@@ -38,7 +46,7 @@ pub enum TextWidth {
     Full,
 }
 
-#[derive(Debug, Deserialize, PartialEq, Serialize)]
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct PdfOptions {
     pub paper: Paper,
@@ -75,5 +83,41 @@ impl Default for HtmlOptions {
             text_width: TextWidth::default(),
             font_px: 17,
         }
+    }
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(tag = "format", rename_all = "camelCase")]
+pub enum ExportOptions {
+    Pdf(PdfOptions),
+    Html(HtmlOptions),
+}
+
+pub fn paper_mm(p: Paper, landscape: bool) -> (u16, u16) {
+    let (width, height) = match p {
+        Paper::A4 => (210, 297),
+        Paper::A5 => (148, 210),
+        Paper::Letter => (216, 279),
+    };
+
+    if landscape {
+        (height, width)
+    } else {
+        (width, height)
+    }
+}
+
+pub fn clamp(m: Margins, options: &ExportOptions) -> Margins {
+    let (width, height) = match options {
+        ExportOptions::Pdf(pdf) => paper_mm(pdf.paper, pdf.landscape),
+        ExportOptions::Html(_) => HTML_PREVIEW,
+    };
+    let [side, end] = [width, height].map(|size| size * 2 / 5);
+
+    Margins {
+        top: m.top.min(end),
+        right: m.right.min(side),
+        bottom: m.bottom.min(end),
+        left: m.left.min(side),
     }
 }

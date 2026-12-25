@@ -11,17 +11,26 @@ name = "freemd_lib"
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
+base64 = "0.23"
+comrak = { version = "1.4", default-features = false }
 dunce = "1"
 icu_collator = "2"
 icu_locale_core = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.11"
+syntect = { version = "5.3", default-features = false, features = ["parsing", "regex-fancy"] }
 tauri = { version = "2.13", features = [] }
 tauri-plugin-dialog = "2"
 tauri-plugin-opener = "2"
 tempfile = "3"
+two-face = { version = "0.5", default-features = false, features = ["syntect-fancy"] }
+webview2-com = "0.39"
+windows-core = "0.62"
 windows-sys = { version = "0.61", features = ["Win32_Storage_FileSystem"] }
+
+[dev-dependencies]
+lopdf = { version = "0.48", default-features = false }
 
 [profile.dev]
 debug = "line-tables-only"
