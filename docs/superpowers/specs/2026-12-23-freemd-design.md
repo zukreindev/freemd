@@ -46,7 +46,7 @@ Kullanıcı Tauri'yi seçti, çünkü en zor iş olan metin düzenlemede olgun a
 
 ## Görünüm
 
-Kaynak: `docs/design/Main.dc.html` (renkler, ölçüler, yazı tipleri ve davranış), `Gece.dc.html`, `IlkAcilis.dc.html`, `Aktar.dc.html` (dışa aktarma ekranı). Çevrimiçi hali: https://claude.ai/artifact/AFJVwvTtF6EzopBzmmFZsW
+Kaynak: `docs/design/Main.dc.html` (renkler, ölçüler, yazı tipleri ve davranış), `Gece.dc.html`, `IlkAcilis.dc.html`, `Aktar.dc.html` (dışa aktarma ekranı).
 
 Prototip görünüm için kaynaktır, kodu ürüne taşınmaz. Prototipteki metin alanı tekniğinin yerini CodeMirror alır. Davranışta ikisi çelişirse bu doküman geçerlidir.
 
