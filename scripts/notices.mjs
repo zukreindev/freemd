@@ -5,6 +5,7 @@ import { build, loadNuxt } from 'nuxt';
 
 const OUTPUT = 'src-tauri/THIRD-PARTY-NOTICES.txt';
 const FONTS = 'app/assets/fonts';
+const LOADER_LICENSE = 'src-tauri/licenses/webview2.txt';
 const LICENSE_FILE = /^(?:licen[cs]e|copying|copyright|notice|unlicense)/i;
 const PACKAGE_FOLDER = /^.*\/node_modules\/(?:@[^/]+\/)?[^/]+(?=\/)/;
 const RULE = '='.repeat(80);
@@ -112,7 +113,12 @@ const grammars = run('cargo', [
     ...['run', '--quiet', '--manifest-path', 'src-tauri/Cargo.toml'],
     ...['--example', 'grammar_notices'],
 ]);
-const items = [...readFonts(), ...(await readPagePackages()), ...readCrates()];
+// webview2-com-sys brings the loader along, but not its licence
+const loader = {
+    title: 'WebView2 Loader (BSD-3-Clause) https://www.nuget.org/packages/Microsoft.Web.WebView2',
+    text: readText(LOADER_LICENSE),
+};
+const items = [...readFonts(), ...(await readPagePackages()), ...readCrates(), loader];
 
 for (const { title, text } of items) if (!text) console.warn(`no licence text: ${title}`);
 
